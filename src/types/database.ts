@@ -127,3 +127,206 @@ export interface ResumeVersion {
   is_published: boolean
   is_visible: boolean
 }
+
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue }
+
+export type PortfolioTable =
+  | 'app_admins'
+  | 'profiles'
+  | 'site_settings'
+  | 'homepage_sections'
+  | 'projects'
+  | 'project_images'
+  | 'experiences'
+  | 'skill_categories'
+  | 'skills'
+  | 'education'
+  | 'certifications'
+  | 'achievements'
+  | 'social_links'
+  | 'contact_messages'
+  | 'media_assets'
+  | 'admin_activity_logs'
+  | 'visitor_events'
+  | 'resume_versions'
+
+export interface SiteSettings {
+  id: string
+  website_name: string
+  website_logo_url: string | null
+  primary_color: string | null
+  contact_email: string | null
+  footer_content: string | null
+  copyright_text: string | null
+  default_meta_title: string | null
+  default_meta_description: string | null
+  default_og_image_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface HomepageSection {
+  id: string
+  section_key: string
+  title: string | null
+  subtitle: string | null
+  content: JsonValue
+  is_visible: boolean
+  display_order: number
+  status: PublishStatus
+  created_at: string
+  updated_at: string
+}
+
+export interface ContactMessage {
+  id: string
+  full_name: string
+  email: string
+  subject: string | null
+  message: string
+  is_read: boolean
+  is_archived: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface MediaAsset {
+  id: string
+  file_name: string
+  storage_path: string
+  bucket_name: string
+  mime_type: string | null
+  file_size: number | null
+  alt_text: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface AdminActivityLog {
+  id: string
+  admin_user_id: string | null
+  action: string
+  entity_type: string | null
+  entity_id: string | null
+  metadata: JsonValue
+  created_at: string
+}
+
+export interface VisitorEvent {
+  id: string
+  event_type: string
+  page_path: string | null
+  project_slug: string | null
+  referral_source: string | null
+  session_key: string | null
+  created_at: string
+}
+
+export interface ResumeVersion {
+  id: string
+  file_name: string
+  storage_path: string
+  file_size: number | null
+  is_published: boolean
+  is_visible: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AppAdmin {
+  user_id: string
+  role: 'owner' | 'admin'
+  created_at: string
+}
+
+export interface ProjectImageRow extends ProjectImage {
+  created_at: string
+}
+
+export interface SkillCategoryRow extends SkillCategory {
+  created_at: string
+  updated_at: string
+}
+
+export interface SkillRow extends Skill {
+  created_at: string
+  updated_at: string
+}
+
+export interface ExperienceRow extends Experience {
+  created_at: string
+  updated_at: string
+}
+
+export interface EducationRow extends Education {
+  created_at: string
+  updated_at: string
+}
+
+export interface CertificationRow extends Certification {
+  created_at: string
+  updated_at: string
+}
+
+export interface AchievementRow extends Achievement {
+  created_at: string
+  updated_at: string
+}
+
+export interface SocialLinkRow extends SocialLink {
+  created_at: string
+  updated_at: string
+}
+
+export interface ProjectRow extends Project {}
+export interface ProfileRow extends Profile {
+  created_at: string
+}
+
+type JsonRecord<T extends object> = T & Record<string, JsonValue | undefined>
+type GenericTable<Row extends object> = {
+  Row: JsonRecord<Row>
+  Insert: Record<string, JsonValue | undefined>
+  Update: Record<string, JsonValue | undefined>
+  Relationships: []
+}
+
+type TableRows = {
+  app_admins: AppAdmin
+  profiles: ProfileRow
+  site_settings: SiteSettings
+  homepage_sections: HomepageSection
+  projects: ProjectRow
+  project_images: ProjectImageRow
+  experiences: ExperienceRow
+  skill_categories: SkillCategoryRow
+  skills: SkillRow
+  education: EducationRow
+  certifications: CertificationRow
+  achievements: AchievementRow
+  social_links: SocialLinkRow
+  contact_messages: ContactMessage
+  media_assets: MediaAsset
+  admin_activity_logs: AdminActivityLog
+  visitor_events: VisitorEvent
+  resume_versions: ResumeVersion
+}
+
+export type Database = {
+  public: {
+    Tables: { [Table in PortfolioTable]: GenericTable<TableRows[Table]> }
+    Views: Record<string, never>
+    Functions: {
+      is_admin: { Args: Record<string, never>; Returns: boolean }
+      publish_resume: { Args: { version_id: string; should_publish: boolean }; Returns: undefined }
+    }
+    Enums: { publish_status: PublishStatus }
+    CompositeTypes: Record<string, never>
+  }
+}

@@ -8,6 +8,8 @@ import type {
   Project,
   ProjectImage,
   ResumeVersion,
+  HomepageSection,
+  SiteSettings,
   Skill,
   SkillCategory,
   SocialLink,
@@ -27,6 +29,27 @@ export const portfolioService = {
       .maybeSingle()
     if (error) throw error
     return data as Profile | null
+  },
+
+  async getSiteSettings(): Promise<SiteSettings | null> {
+    const { data, error } = await client()
+      .from('site_settings')
+      .select('*')
+      .order('created_at')
+      .limit(1)
+      .maybeSingle()
+    if (error) throw error
+    return data as SiteSettings | null
+  },
+
+  async getHomepageSections(): Promise<HomepageSection[]> {
+    const { data, error } = await client()
+      .from('homepage_sections')
+      .select('*')
+      .eq('status', 'published')
+      .order('display_order')
+    if (error) throw error
+    return (data ?? []) as HomepageSection[]
   },
 
   async getSocialLinks(): Promise<SocialLink[]> {

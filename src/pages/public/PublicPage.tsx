@@ -76,6 +76,7 @@ function SocialLinks() {
 
 function HomePage() {
   const profile = useContent('profile', isSupabaseConfigured, () => portfolioService.getProfile())
+  const homepage = useContent('homepage-sections', isSupabaseConfigured, () => portfolioService.getHomepageSections())
   const projects = useContent('featured-projects', isSupabaseConfigured, () => portfolioService.getProjects(true))
   const experiences = useContent('experience-preview', isSupabaseConfigured, () => portfolioService.getExperiences())
   const skills = useContent('skills-preview', isSupabaseConfigured, () => portfolioService.getSkills())
@@ -83,9 +84,11 @@ function HomePage() {
   const achievements = useContent('achievements-preview', isSupabaseConfigured, () => portfolioService.getAchievements())
 
   const owner = profile.data
-  const headline = owner?.introduction?.trim()
+  const sectionVisible = (key: string) => homepage.data?.find((section) => section.section_key === key)?.is_visible ?? true
+  const heroSection = homepage.data?.find((section) => section.section_key === 'hero')
+  const headline = heroSection?.title?.trim() || (owner?.introduction?.trim()
     ? owner.introduction
-    : 'Building technology solutions, connecting people and turning ideas into practical digital experiences.'
+    : 'Building technology solutions, connecting people and turning ideas into practical digital experiences.')
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
@@ -94,13 +97,13 @@ function HomePage() {
 
   return (
     <>
-      <section className="hero-section">
+      {sectionVisible('hero') && <section className="hero-section">
         <motion.div className="hero-copy" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
           <p className="availability"><span /> {owner?.availability_status || 'Available for opportunities'}</p>
           <p className="eyebrow">Hello, I&apos;m Clinton</p>
           <h1>{headline}</h1>
           <p className="hero-introduction">
-            {owner?.biography || 'Computer Science graduate specializing in ICT support, networking and software development, with experience in digital training and AI data management.'}
+            {heroSection?.subtitle || owner?.biography || 'Computer Science graduate specializing in ICT support, networking and software development, with experience in digital training and AI data management.'}
           </p>
           <div className="hero-actions">
             <Link className="button button-primary" to="/projects">View projects <ArrowRight size={17} /></Link>
@@ -117,9 +120,9 @@ function HomePage() {
             <div className="profile-meta"><MapPin size={15} /><span>{owner?.location || 'Ziwa, Kenya'}</span></div>
           </div>
         </motion.div>
-      </section>
+      </section>}
 
-      <section className="capabilities">
+      {sectionVisible('capabilities') && <section className="capabilities">
         {[
           ['01', 'ICT & Networking', 'Support, infrastructure and practical troubleshooting'],
           ['02', 'Software Development', 'Modern, usable systems built for real workflows'],
@@ -128,31 +131,31 @@ function HomePage() {
         ].map(([number, title, description]) => (
           <article key={title}><span>{number}</span><h2>{title}</h2><p>{description}</p></article>
         ))}
-      </section>
+      </section>}
 
-      <section className="public-section">
+      {sectionVisible('featured-projects') && <section className="public-section">
         <div className="section-heading"><div><p className="eyebrow">Featured work</p><h2>Projects</h2></div><Link to="/projects">View all <ArrowRight size={16} /></Link></div>
         {!isSupabaseConfigured ? <EmptyContent message="Projects will appear here after Supabase is configured." /> : projects.isLoading ? <LoadingRows /> : projects.data?.length ? (
           <div className="project-grid">{projects.data.slice(0, 3).map((project) => <ProjectCard key={project.id} project={project} />)}</div>
         ) : <EmptyContent message="No featured projects published yet." />}
-      </section>
+      </section>}
 
-      <section className="public-section split-section">
-        <div>
+      {(sectionVisible('experience') || sectionVisible('skills')) && <section className="public-section split-section">
+        {sectionVisible('experience') && <div>
           <p className="eyebrow">Experience</p><h2>Professional highlights</h2>
           {!isSupabaseConfigured ? <EmptyContent message="Published experience will appear here." /> : experiences.isLoading ? <LoadingRows compact /> : experiences.data?.length ? (
             <div className="timeline">{experiences.data.slice(0, 3).map((experience) => <ExperienceItem key={experience.id} experience={experience} />)}</div>
           ) : <EmptyContent message="No experience published yet." />}
-        </div>
-        <div>
+        </div>}
+        {sectionVisible('skills') && <div>
           <p className="eyebrow">Skills</p><h2>Core strengths</h2>
           {!isSupabaseConfigured ? <EmptyContent message="Published skills will appear here." /> : skills.isLoading ? <LoadingRows compact /> : skills.data?.skills.length ? (
             <div className="skill-cloud">{skills.data.skills.slice(0, 12).map((skill) => <span key={skill.id}>{skill.name}</span>)}</div>
           ) : <EmptyContent message="No skills published yet." />}
-        </div>
-      </section>
+        </div>}
+      </section>}
 
-      {(certifications.data?.length || achievements.data?.length) && (
+      {sectionVisible('recognition') && (certifications.data?.length || achievements.data?.length) && (
         <section className="public-section">
           <p className="eyebrow">Recognition</p><h2>Credentials and achievements</h2>
           <div className="credential-grid">

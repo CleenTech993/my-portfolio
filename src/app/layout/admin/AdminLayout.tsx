@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import {
   Activity, Award, BriefcaseBusiness, ChevronLeft, FolderKanban, GraduationCap,
-  Home, Image, LayoutDashboard, Link as LinkIcon, Menu, MessageSquare, Search,
+  Home, Image, LayoutDashboard, Link as LinkIcon, LogOut, Menu, MessageSquare, Search,
   Settings, Share2, UserRound,
 } from 'lucide-react'
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAdminSession } from '../../../lib/auth'
 import { isSupabaseConfigured, supabase } from '../../../lib/supabase'
 
@@ -30,11 +30,14 @@ const items = [
 export function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
   const location = useLocation()
-  const { authorized, loading } = useAdminSession()
+  const navigate = useNavigate()
+  const client = supabase
+  const { authorized, loading, session } = useAdminSession()
   const current = items.find(([ ,to]) => location.pathname === to)?.[0] ?? 'Admin'
 
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured || !client) {
     return <Navigate to="/admin/login" replace />
   }
 
@@ -49,6 +52,16 @@ export function AdminLayout() {
 
   if (!authorized) {
     return <Navigate to="/admin/login" replace />
+  }
+
+  const signOut = async () => {
+    setLogoutError('')
+    const { error } = await client.auth.signOut()
+    if (error) {
+      setLogoutError(error.message)
+      return
+    }
+    navigate('/admin/login', { replace: true })
   }
 
   return (
@@ -89,9 +102,11 @@ export function AdminLayout() {
               <Search size={16} />
               <input type="search" placeholder="Search" aria-label="Search dashboard" />
             </label>
-            <button className="avatar" type="button" aria-label="User menu">CO</button>
+            <span className="admin-email">{session?.user.email}</span>
+            <button className="signout-button" type="button" onClick={() => void signOut()}><LogOut size={16} /><span>Sign out</span></button>
           </div>
         </header>
+        {logoutError && <p className="form-error admin-toast" role="alert">Sign out failed: {logoutError}</p>}
         <main className="admin-content"><Outlet /></main>
       </div>
     </div>
