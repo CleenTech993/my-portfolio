@@ -279,8 +279,8 @@ a {
 
 .back-to-top {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: 29px;
+  bottom: 92px;
   z-index: 35;
   width: 42px;
   height: 42px;
@@ -300,6 +300,190 @@ a {
   transform: translateY(-2px);
   border-color: var(--cyan);
   background: rgba(14, 116, 144, 0.28);
+}
+
+/* Floating WhatsApp Widget */
+
+.floating-whatsapp-wrap {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.floating-whatsapp {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: white;
+  box-shadow: 0 14px 34px rgba(22, 163, 74, 0.42), 0 0 0 6px rgba(34, 197, 94, 0.14);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.floating-whatsapp:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 18px 40px rgba(22, 163, 74, 0.52), 0 0 0 8px rgba(34, 197, 94, 0.2);
+}
+
+.floating-whatsapp.is-open {
+  background: #1e293b;
+  border-color: rgba(148, 163, 184, 0.35);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+
+.whatsapp-popover {
+  width: min(336px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.96);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(16px);
+}
+
+.whatsapp-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(30, 41, 59, 0.9);
+  background: linear-gradient(120deg, rgba(22, 163, 74, 0.2), rgba(15, 23, 42, 0.85));
+}
+
+.whatsapp-popover-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.whatsapp-popover-identity > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.whatsapp-popover-identity strong {
+  color: #f8fafc;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.whatsapp-popover-identity small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.wa-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.85);
+}
+
+.whatsapp-popover-badge {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #16a34a;
+  color: white;
+}
+
+.whatsapp-close {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  background: rgba(8, 11, 20, 0.6);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.whatsapp-close:hover {
+  color: white;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.whatsapp-popover-body {
+  padding: 15px 16px 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.whatsapp-prompt {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.whatsapp-popover-body textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #080b14;
+  color: #f8fafc;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: 0;
+}
+
+.whatsapp-popover-body textarea:focus {
+  border-color: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+}
+
+.whatsapp-send-btn {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #22c55e, #16a34a);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.whatsapp-send-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.whatsapp-fallback {
+  display: grid;
+  gap: 12px;
+}
+
+.whatsapp-fallback p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 /* ==========================================================================
@@ -491,11 +675,7 @@ a {
 
 .typewriter-text {
   color: #38bdf8;
-  background: linear-gradient(95deg, #38bdf8 0%, #60a5fa 55%, #38bdf8 100%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  text-shadow: 0 0 28px rgba(56, 189, 248, 0.35);
+  text-shadow: 0 0 22px rgba(56, 189, 248, 0.38);
 }
 
 .typewriter-cursor {
@@ -4659,6 +4839,9 @@ a {
   .spin,
   .typewriter-cursor {
     animation: none !important;
+  }
+  .typewriter-cursor {
+    opacity: 1 !important;
   }
   *,
   *::before,

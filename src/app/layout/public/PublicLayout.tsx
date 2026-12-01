@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { isSupabaseConfigured } from '../../../lib/supabase'
 import { portfolioService } from '../../../services/portfolio'
+import { FloatingWhatsApp } from '../../components/FloatingWhatsApp'
 import { SocialLinks } from '../../components/SocialLinks'
 
 const navigation = [
@@ -213,6 +214,8 @@ export function PublicLayout() {
           <ArrowUp size={18} />
         </button>
       )}
+
+      <FloatingWhatsApp />
     </div>
   )
 }

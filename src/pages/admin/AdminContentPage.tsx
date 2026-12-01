@@ -796,7 +796,7 @@ function ProfileModule() {
       { key: 'profile_image_url', label: 'Profile photo', kind: 'image', imageBucket: 'profile-media' },
       { key: 'location', label: 'Location' },
       { key: 'email', label: 'Public email' },
-      { key: 'phone', label: 'Phone' },
+      { key: 'phone', label: 'Phone / WhatsApp number' },
       { key: 'availability_status', label: 'Availability status', required: true },
     ],
   }
