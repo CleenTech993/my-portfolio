@@ -1,10 +1,11 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
   Archive, ArrowDown, ArrowUp, Check, Edit3, Eye, FileText, History, ImagePlus, LoaderCircle, Plus, Search, Trash2, Upload, X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ConfirmDialog } from '../../app/components/ConfirmDialog'
 import { compressImage } from '../../lib/compressImage'
 import { getPublicStorageUrl, isSupabaseConfigured } from '../../lib/supabase'
 import { adminService, type AdminRecord, type AdminTable, type AdminValue } from '../../services/admin'
@@ -193,6 +194,27 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
 }
 
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function NoticeBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  if (!message) return null
+  return (
+    <p className="cms-notice" role="status">
+      <Check size={16} />
+      <span>{message}</span>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss notification">
+        <X size={14} />
+      </button>
+    </p>
+  )
+}
+
 type UploadProgress = { phase: 'processing' } | { phase: 'uploading'; percent: number }
 
 function UploadProgressNotice({ progress }: { progress: UploadProgress }) {
@@ -312,6 +334,7 @@ function ProjectGallery({ projectId }: { projectId: string }) {
   const [progress, setProgress] = useState<UploadProgress | null>(null)
   const [working, setWorking] = useState(false)
   const [altEdits, setAltEdits] = useState<Record<string, string>>({})
+  const [imageToRemove, setImageToRemove] = useState<NonNullable<typeof images.data>[number] | null>(null)
 
   const refresh = async () => {
     await Promise.all([
@@ -380,13 +403,14 @@ function ProjectGallery({ projectId }: { projectId: string }) {
     }
   }
 
-  const removeImage = async (image: NonNullable<typeof images.data>[number]) => {
-    if (!window.confirm('Remove this image from the project gallery? The uploaded file remains available in the media library.')) return
+  const removeImage = async () => {
+    if (!imageToRemove) return
     setError('')
     setWorking(true)
     try {
-      const auditWarning = await adminService.removeProjectImage(image.id)
+      const auditWarning = await adminService.removeProjectImage(imageToRemove.id)
       await refresh()
+      setImageToRemove(null)
       setNotice(auditWarning ? `Image removed, but activity logging failed: ${auditWarning}` : 'Image removed from the gallery.')
     } catch (reason) {
       setError(errorText(reason))
@@ -433,11 +457,20 @@ function ProjectGallery({ projectId }: { projectId: string }) {
               <button type="button" aria-label="Save image alt text" onClick={() => void saveAltText(image)} disabled={working || (altEdits[image.id] ?? image.alt_text ?? '') === (image.alt_text ?? '')}><Check size={15} /></button>
               <button type="button" aria-label="Move image up" onClick={() => void moveImage(index, -1)} disabled={working || index === 0}><ArrowUp size={15} /></button>
               <button type="button" aria-label="Move image down" onClick={() => void moveImage(index, 1)} disabled={working || index === (images.data?.length ?? 0) - 1}><ArrowDown size={15} /></button>
-              <button type="button" className="danger-action" aria-label="Remove image from gallery" onClick={() => void removeImage(image)} disabled={working}><Trash2 size={15} /></button>
+              <button type="button" className="danger-action" aria-label="Remove image from gallery" onClick={() => setImageToRemove(image)} disabled={working}><Trash2 size={15} /></button>
             </div>
           </article>
         ))}</div>
       ) : <div className="cms-empty"><ImagePlus size={22} /><strong>No gallery images yet</strong><p>Upload supporting images for the project detail page.</p></div>}
+      <ConfirmDialog
+        open={Boolean(imageToRemove)}
+        title="Remove gallery image?"
+        description="This removes the image from this project gallery. The uploaded file remains available in the media library."
+        confirmLabel="Remove image"
+        busy={working}
+        onCancel={() => setImageToRemove(null)}
+        onConfirm={() => void removeImage()}
+      />
     </section>
   )
 }
@@ -472,6 +505,7 @@ function ContentForm({
   onSave: (values: Partial<AdminRecord>) => void
 }) {
   const [values, setValues] = useState<Record<string, string | boolean>>(() => createFormValues(initialRecord, definition.fields))
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialRecord?.slug))
   const [error, setError] = useState('')
   const projectId = definition.table === 'projects' ? initialRecord?.id : undefined
   const projectImages = useQuery({
@@ -479,6 +513,27 @@ function ContentForm({
     queryFn: () => adminService.projectImages(projectId ?? ''),
     enabled: Boolean(projectId),
   })
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [busy, onClose])
+
+  const updateFieldValue = (key: string, nextValue: string | boolean) => {
+    setValues((current) => {
+      const updated = { ...current, [key]: nextValue }
+      if (definition.table === 'projects' && key === 'title' && !slugTouched && typeof nextValue === 'string') {
+        updated.slug = slugify(nextValue)
+      }
+      return updated
+    })
+    if (definition.table === 'projects' && key === 'slug') {
+      setSlugTouched(true)
+    }
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -496,7 +551,13 @@ function ContentForm({
   }
 
   return (
-    <div className="cms-modal-backdrop" role="presentation">
+    <div
+      className="cms-modal-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose()
+      }}
+    >
       <section className="cms-modal" role="dialog" aria-modal="true" aria-labelledby="cms-form-title">
         <header><div><p className="eyebrow">{initialRecord ? 'Edit content' : 'New content'}</p><h2 id="cms-form-title">{definition.title}</h2></div><button className="icon-button" type="button" onClick={onClose} aria-label="Close form"><X size={19} /></button></header>
         <form className="cms-form" onSubmit={submit}>
@@ -505,7 +566,7 @@ function ContentForm({
             const value = values[field.key] ?? ''
             if (kind === 'boolean') return (
               <label className="cms-checkbox" key={field.key}>
-                <input type="checkbox" checked={Boolean(value)} onChange={(event) => setValues({ ...values, [field.key]: event.target.checked })} />
+                <input type="checkbox" checked={Boolean(value)} onChange={(event) => updateFieldValue(field.key, event.target.checked)} />
                 <span>{field.label}</span>
               </label>
             )
@@ -516,7 +577,7 @@ function ContentForm({
                   label={field.label}
                   bucket={field.imageBucket}
                   value={String(value)}
-                  onChange={(url) => setValues((current) => ({ ...current, [field.key]: url }))}
+                  onChange={(url) => updateFieldValue(field.key, url)}
                 />
               </div>
             )
@@ -524,7 +585,7 @@ function ContentForm({
               id: field.key,
               required: field.required,
               value: String(value),
-              onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setValues({ ...values, [field.key]: event.target.value }),
+              onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => updateFieldValue(field.key, event.target.value),
             }
             return (
               <label className="cms-field" key={field.key} htmlFor={field.key}>
@@ -566,6 +627,8 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
   const [page, setPage] = useState(0)
   const [notice, setNotice] = useState('')
   const [categoryName, setCategoryName] = useState('')
+  const [recordToDelete, setRecordToDelete] = useState<AdminRecord | null>(null)
+  const [categoryToDelete, setCategoryToDelete] = useState<AdminRecord | null>(null)
   const content = useQuery({
     queryKey: ['admin-content', definition.table],
     queryFn: () => adminService.list(definition.table),
@@ -630,9 +693,7 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
 
   const save = (values: Partial<AdminRecord>) => mutation.mutate({ values, id: editing?.id })
   const confirmDelete = (row: AdminRecord) => {
-    if (window.confirm(`Delete "${String(row.title ?? row.name ?? row.section_key ?? row.id)}"? This cannot be undone.`)) {
-      remove.mutate(row.id)
-    }
+    setRecordToDelete(row)
   }
 
   if (!isSupabaseConfigured) return <DatabaseUnavailable />
@@ -642,7 +703,7 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
         <div><p className="eyebrow">Content management</p><h1>{definition.title}</h1></div>
         <button className="button button-primary" type="button" onClick={() => setEditing(null)}><Plus size={16} /> Add {definition.title.replace(/s$/, '')}</button>
       </div>
-      {notice && <p className="cms-notice" role="status"><Check size={16} />{notice}<button type="button" onClick={() => setNotice('')} aria-label="Dismiss"><X size={14} /></button></p>}
+      <NoticeBanner message={notice} onDismiss={() => setNotice('')} />
       {mutation.error && <p className="form-error" role="alert">Save failed: {errorText(mutation.error)}</p>}
       {remove.error && <p className="form-error" role="alert">Delete failed: {errorText(remove.error)}</p>}
       {content.error && <QueryError error={content.error} />}
@@ -655,7 +716,7 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
           </form>
           {addCategory.error && <p className="form-error" role="alert">{errorText(addCategory.error)}</p>}
           <div className="category-list">{categories.data?.map((category) => (
-            <span key={category.id}>{String(category.name)}<button type="button" onClick={() => { if (window.confirm(`Delete category "${String(category.name)}"? Skills assigned to it will become uncategorized.`)) deleteCategory.mutate(category.id) }} aria-label={`Delete ${String(category.name)}`}><X size={14} /></button></span>
+            <span key={category.id}>{String(category.name)}<button type="button" onClick={() => setCategoryToDelete(category)} aria-label={`Delete ${String(category.name)}`}><X size={14} /></button></span>
           ))}</div>
         </div>
       )}
@@ -680,6 +741,34 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
       </div>
       <div className="cms-pagination"><span>{filtered.length} record{filtered.length === 1 ? '' : 's'}</span><div><button type="button" className="button button-secondary" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>Previous</button><span>Page {page + 1} of {pageCount}</span><button type="button" className="button button-secondary" disabled={page + 1 >= pageCount} onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}>Next</button></div></div>
       {editing !== undefined && <ContentForm definition={definition} initialRecord={editing ?? undefined} categories={categories.data} busy={mutation.isPending} onClose={() => setEditing(undefined)} onSave={save} />}
+      <ConfirmDialog
+        open={Boolean(recordToDelete)}
+        title={`Delete ${definition.title.replace(/s$/, '').toLowerCase()}?`}
+        description={`Are you sure you want to delete "${String(recordToDelete?.title ?? recordToDelete?.name ?? recordToDelete?.section_key ?? recordToDelete?.organization ?? recordToDelete?.id ?? '')}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        busy={remove.isPending}
+        onCancel={() => setRecordToDelete(null)}
+        onConfirm={() => {
+          if (!recordToDelete) return
+          const targetId = recordToDelete.id
+          setRecordToDelete(null)
+          remove.mutate(targetId)
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(categoryToDelete)}
+        title="Delete skill category?"
+        description={`Delete category "${String(categoryToDelete?.name ?? '')}"? Skills assigned to it will become uncategorized.`}
+        confirmLabel="Delete category"
+        busy={deleteCategory.isPending}
+        onCancel={() => setCategoryToDelete(null)}
+        onConfirm={() => {
+          if (!categoryToDelete) return
+          const targetId = categoryToDelete.id
+          setCategoryToDelete(null)
+          deleteCategory.mutate(targetId)
+        }}
+      />
     </section>
   )
 }
@@ -728,7 +817,7 @@ function ProfileModule() {
   return (
     <section>
       <div className="page-heading"><div><p className="eyebrow">Content management</p><h1>Profile</h1></div><button className="button button-primary" type="button" onClick={() => setEditing(true)}><Edit3 size={16} /> {row ? 'Edit profile' : 'Create profile'}</button></div>
-      {notice && <p className="cms-notice" role="status">{notice}</p>}
+      <NoticeBanner message={notice} onDismiss={() => setNotice('')} />
       {saveMutation.error && <p className="form-error" role="alert">{errorText(saveMutation.error)}</p>}
       {profile.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" /> Loading profile...</div> : row ? (
         <article className="profile-summary"><div className="profile-avatar">{row.profile_image_url ? <img src={String(row.profile_image_url)} alt="" /> : 'CO'}</div><div><h2>{String(row.full_name)}</h2><p>{String(row.professional_title)}</p><p>{String(row.email ?? '')} · {String(row.location ?? '')}</p><span className="status-badge status-published">{String(row.availability_status)}</span></div></article>
@@ -742,11 +831,13 @@ function MessagesModule() {
   const queryClient = useQueryClient()
   const messages = useQuery({ queryKey: ['admin-messages'], queryFn: () => adminService.messages() })
   const [notice, setNotice] = useState('')
+  const [messageToDelete, setMessageToDelete] = useState<AdminRecord | null>(null)
   const mutation = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: { is_read?: boolean; is_archived?: boolean } }) => adminService.updateMessage(id, patch),
     onSuccess: async (auditWarning) => {
       setNotice(auditWarning ? `Message updated, but activity logging failed: ${auditWarning}` : 'Message updated.')
       await queryClient.invalidateQueries({ queryKey: ['admin-messages'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin-unread-messages'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-activity'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-overview'] })
     },
@@ -756,6 +847,7 @@ function MessagesModule() {
     onSuccess: async (auditWarning) => {
       setNotice(auditWarning ? `Message deleted, but activity logging failed: ${auditWarning}` : 'Message deleted.')
       await queryClient.invalidateQueries({ queryKey: ['admin-messages'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin-unread-messages'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-activity'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-overview'] })
     },
@@ -773,15 +865,29 @@ function MessagesModule() {
     <section>
       <div className="page-heading"><div><p className="eyebrow">Inbox</p><h1>Messages</h1></div><span className="inbox-count">{(messages.data ?? []).filter((message) => !message.is_read && !message.is_archived).length} unread</span></div>
       {(mutation.error || remove.error) && <p className="form-error" role="alert">{errorText(mutation.error ?? remove.error)}</p>}
-      {notice && <p className="cms-notice" role="status">{notice}</p>}
+      <NoticeBanner message={notice} onDismiss={() => setNotice('')} />
       <div className="cms-toolbar"><label className="cms-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" /></label><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All messages</option><option value="unread">Unread</option><option value="archived">Archived</option></select></div>
       {messages.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" />Loading messages...</div> : rows.length ? <div className="message-list">{rows.map((row) => (
         <article className={row.is_read ? 'message-card' : 'message-card is-unread'} key={row.id}>
           <div className="message-card-heading"><div><h2>{String(row.subject || 'No subject')}</h2><p>{String(row.full_name)} · <a href={`mailto:${String(row.email)}`}>{String(row.email)}</a></p></div><time>{new Date(String(row.created_at)).toLocaleString()}</time></div>
           <p className="message-body">{String(row.message)}</p>
-          <div className="row-actions"><button className="button button-secondary" type="button" onClick={() => mutation.mutate({ id: row.id, patch: { is_read: !row.is_read } })}>{row.is_read ? 'Mark unread' : 'Mark read'}</button><button className="button button-secondary" type="button" onClick={() => mutation.mutate({ id: row.id, patch: { is_archived: !row.is_archived } })}><Archive size={14} />{row.is_archived ? 'Unarchive' : 'Archive'}</button><button className="danger-action" type="button" aria-label="Delete message" onClick={() => { if (window.confirm('Delete this message?')) remove.mutate(row.id) }}><Trash2 size={16} /></button></div>
+          <div className="row-actions"><button className="button button-secondary" type="button" onClick={() => mutation.mutate({ id: row.id, patch: { is_read: !row.is_read } })}>{row.is_read ? 'Mark unread' : 'Mark read'}</button><button className="button button-secondary" type="button" onClick={() => mutation.mutate({ id: row.id, patch: { is_archived: !row.is_archived } })}><Archive size={14} />{row.is_archived ? 'Unarchive' : 'Archive'}</button><button className="danger-action" type="button" aria-label="Delete message" onClick={() => setMessageToDelete(row)}><Trash2 size={16} /></button></div>
         </article>
       ))}</div> : <div className="cms-empty"><FileText size={25} /><strong>No messages</strong><p>Messages submitted through the public contact form appear here.</p></div>}
+      <ConfirmDialog
+        open={Boolean(messageToDelete)}
+        title="Delete message?"
+        description={`Delete the message from "${String(messageToDelete?.full_name ?? '')}"? This cannot be undone.`}
+        confirmLabel="Delete message"
+        busy={remove.isPending}
+        onCancel={() => setMessageToDelete(null)}
+        onConfirm={() => {
+          if (!messageToDelete) return
+          const targetId = messageToDelete.id
+          setMessageToDelete(null)
+          remove.mutate(targetId)
+        }}
+      />
     </section>
   )
 }
@@ -802,6 +908,17 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
   const [notice, setNotice] = useState('')
   const [preview, setPreview] = useState<AdminRecord | null>(null)
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null)
+  const [assetToRemove, setAssetToRemove] = useState<AdminRecord | null>(null)
+  const [removingAsset, setRemovingAsset] = useState(false)
+
+  useEffect(() => {
+    if (!preview) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreview(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [preview])
 
   const selectFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -869,22 +986,28 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
     }
   }
 
-  const removeAsset = async (row: AdminRecord) => {
-    if (!window.confirm(`Delete "${String(row.file_name ?? row.storage_path)}"?`)) return
+  const removeAsset = async () => {
+    if (!assetToRemove) return
     setError('')
+    setRemovingAsset(true)
     try {
       if (resumeOnly) {
-        const auditWarning = await adminService.removeResume(row.id, String(row.storage_path), Boolean(row.is_published))
+        const auditWarning = await adminService.removeResume(assetToRemove.id, String(assetToRemove.storage_path), Boolean(assetToRemove.is_published))
         if (auditWarning) setNotice(`CV deleted, but activity logging failed: ${auditWarning}`)
+        else setNotice('CV deleted.')
       } else {
-        const assetBucket = String(row.bucket_name)
-        const auditWarning = await adminService.deleteAsset(row.id, assetBucket, String(row.storage_path))
+        const assetBucket = String(assetToRemove.bucket_name)
+        const auditWarning = await adminService.deleteAsset(assetToRemove.id, assetBucket, String(assetToRemove.storage_path))
         if (auditWarning) setNotice(`Asset deleted, but activity logging failed: ${auditWarning}`)
+        else setNotice('Asset deleted.')
       }
+      setAssetToRemove(null)
       await queryClient.invalidateQueries({ queryKey: ['admin-assets', table] })
       if (resumeOnly) await invalidatePublicQueries(queryClient, 'resume_versions')
     } catch (reason) {
       setError(errorText(reason))
+    } finally {
+      setRemovingAsset(false)
     }
   }
 
@@ -894,7 +1017,7 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
     <section>
       <div className="page-heading"><div><p className="eyebrow">{resumeOnly ? 'Current CV' : 'Storage'}</p><h1>{resumeOnly ? 'Resume' : 'Media library'}</h1></div><div className="media-upload-controls">{resumeOnly && <Link className="button button-secondary" to="/admin/resume/preview"><FileText size={16} /> Generate CV</Link>}{!resumeOnly && <select aria-label="Upload destination bucket" value={bucket} onChange={(event) => setBucket(event.target.value)}><option value="profile-media">Profile media (public)</option><option value="project-media">Project media (public)</option><option value="certificates">Certificates (public)</option><option value="documents">Documents (public)</option><option value="private-uploads">Private uploads</option></select>}<label className="button button-primary upload-button"><Upload size={16} />{uploading ? 'Uploading...' : resumeOnly ? 'Upload CV' : 'Upload file'}<input type="file" accept={resumeOnly ? 'application/pdf' : undefined} onChange={selectFile} disabled={uploading} /></label></div></div>
       <p className="upload-hint">{resumeOnly ? 'PDF only, maximum 20 MB. Unpublished CV files stay private and are copied to the public documents bucket only when published.' : 'Choose a destination. Images are optimized before upload. Limits: 5 MB for profile media, 10 MB for project media and certificates, and 20 MB for documents and private uploads. Files in public buckets are publicly readable; keep draft/private files in Private uploads.'}</p>
-      {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="cms-notice" role="status">{notice}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}<NoticeBanner message={notice} onDismiss={() => setNotice('')} />
       {uploadProgress && <UploadProgressNotice progress={uploadProgress} />}
       {assets.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" />Loading files...</div> : assets.data?.length ? (
         <div className="asset-grid">{assets.data.map((row) => {
@@ -912,13 +1035,22 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
                 {url && <a className="icon-button" href={url} target="_blank" rel="noreferrer" aria-label="Preview file"><Eye size={16} /></a>}
                 {!resumeOnly && <button className="icon-button" type="button" onClick={() => setPreview(row)} aria-label="Asset details"><Eye size={16} /></button>}
                 {resumeOnly && <button className="button button-primary" type="button" onClick={() => void setResumePublished(row, !row.is_published)}>{row.is_published ? 'Unpublish' : 'Publish'}</button>}
-                <button className="danger-action" type="button" onClick={() => void removeAsset(row)} aria-label="Delete file"><Trash2 size={16} /></button>
+                <button className="danger-action" type="button" onClick={() => setAssetToRemove(row)} aria-label="Delete file"><Trash2 size={16} /></button>
               </div>
             </article>
           )
         })}</div>
       ) : <div className="cms-empty"><FileText size={25} /><strong>No files uploaded</strong><p>Uploaded files will be listed here.</p></div>}
-      {preview && <div className="cms-modal-backdrop" role="presentation"><section className="cms-modal" role="dialog" aria-modal="true"><header><h2>Asset details</h2><button className="icon-button" onClick={() => setPreview(null)} aria-label="Close"><X size={18} /></button></header><dl className="asset-details"><dt>Name</dt><dd>{String(preview.file_name)}</dd><dt>Bucket</dt><dd>{String(preview.bucket_name)}</dd><dt>Path</dt><dd>{String(preview.storage_path)}</dd><dt>Type</dt><dd>{String(preview.mime_type)}</dd>{getPublicStorageUrl(String(preview.bucket_name), String(preview.storage_path)) && <><dt>Public URL</dt><dd><a className="text-link" href={getPublicStorageUrl(String(preview.bucket_name), String(preview.storage_path))!} target="_blank" rel="noreferrer">Open file <Eye size={14} /></a></dd></>}</dl>{preview.bucket_name === 'private-uploads' && <PrivateAssetPreview bucket={String(preview.bucket_name)} path={String(preview.storage_path)} />}</section></div>}
+      {preview && <div className="cms-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setPreview(null) }}><section className="cms-modal" role="dialog" aria-modal="true"><header><h2>Asset details</h2><button className="icon-button" onClick={() => setPreview(null)} aria-label="Close"><X size={18} /></button></header><dl className="asset-details"><dt>Name</dt><dd>{String(preview.file_name)}</dd><dt>Bucket</dt><dd>{String(preview.bucket_name)}</dd><dt>Path</dt><dd>{String(preview.storage_path)}</dd><dt>Type</dt><dd>{String(preview.mime_type)}</dd>{getPublicStorageUrl(String(preview.bucket_name), String(preview.storage_path)) && <><dt>Public URL</dt><dd><a className="text-link" href={getPublicStorageUrl(String(preview.bucket_name), String(preview.storage_path))!} target="_blank" rel="noreferrer">Open file <Eye size={14} /></a></dd></>}</dl>{preview.bucket_name === 'private-uploads' && <PrivateAssetPreview bucket={String(preview.bucket_name)} path={String(preview.storage_path)} />}</section></div>}
+      <ConfirmDialog
+        open={Boolean(assetToRemove)}
+        title={resumeOnly ? 'Delete CV file?' : 'Delete media asset?'}
+        description={`Delete "${String(assetToRemove?.file_name ?? assetToRemove?.storage_path ?? '')}" permanently from storage?`}
+        confirmLabel="Delete file"
+        busy={removingAsset}
+        onCancel={() => setAssetToRemove(null)}
+        onConfirm={() => void removeAsset()}
+      />
     </section>
   )
 }
@@ -961,9 +1093,11 @@ function RevisionModule() {
   const revisions = useQuery({ queryKey: ['admin-revisions'], queryFn: () => adminService.list('content_revisions') })
   const [search, setSearch] = useState('')
   const [notice, setNotice] = useState('')
+  const [revisionToRestore, setRevisionToRestore] = useState<{ id: string; title: string } | null>(null)
   const restore = useMutation({
     mutationFn: (revisionId: string) => adminService.restoreRevision(revisionId),
     onSuccess: async (auditWarning) => {
+      setRevisionToRestore(null)
       setNotice(auditWarning ? `Revision restored, but activity logging failed: ${auditWarning}` : 'Previous content version restored.')
       await queryClient.invalidateQueries()
     },
@@ -982,7 +1116,7 @@ function RevisionModule() {
     <section>
       <div className="page-heading"><div><p className="eyebrow">Content recovery</p><h1>Revision history</h1></div></div>
       <p className="revision-description">Previous versions are captured automatically before content is edited or deleted. Restoring a version saves the current content as another revision.</p>
-      {notice && <p className="cms-notice" role="status">{notice}</p>}
+      <NoticeBanner message={notice} onDismiss={() => setNotice('')} />
       {restore.error && <p className="form-error" role="alert">Restore failed: {errorText(restore.error)}</p>}
       <div className="cms-toolbar"><label className="cms-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search previous versions" /></label></div>
       {revisions.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" />Loading revision history...</div> : rows.length ? (
@@ -994,11 +1128,23 @@ function RevisionModule() {
           return (
             <article key={row.id} className="revision-card">
               <div><span className="status-badge status-archived">{String(row.table_name)}</span><h2>{title}</h2><p>Saved {new Date(String(row.created_at)).toLocaleString()}</p></div>
-              <button className="button button-secondary" type="button" disabled={restore.isPending} onClick={() => { if (window.confirm(`Restore this previous version of "${title}"?`)) restore.mutate(row.id) }}><History size={15} /> Restore</button>
+              <button className="button button-secondary" type="button" disabled={restore.isPending} onClick={() => setRevisionToRestore({ id: row.id, title })}><History size={15} /> Restore</button>
             </article>
           )
         })}</div>
       ) : <div className="cms-empty"><History size={25} /><strong>No previous versions</strong><p>Revisions appear when you edit or delete supported content.</p></div>}
+      <ConfirmDialog
+        open={Boolean(revisionToRestore)}
+        title="Restore content revision?"
+        description={`Restore this previous version of "${revisionToRestore?.title ?? ''}"? The current version will be saved as a new revision.`}
+        confirmLabel="Restore version"
+        danger={false}
+        busy={restore.isPending}
+        onCancel={() => setRevisionToRestore(null)}
+        onConfirm={() => {
+          if (revisionToRestore) restore.mutate(revisionToRestore.id)
+        }}
+      />
     </section>
   )
 }

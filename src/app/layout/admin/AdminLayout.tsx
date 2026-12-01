@@ -1,53 +1,124 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Activity, Award, BarChart3, Bell, BriefcaseBusiness, ChevronLeft, FolderKanban, GraduationCap,
-  History, Home, Image, LayoutDashboard, Link as LinkIcon, LogOut, Menu, MessageSquare, Search,
-  Settings, Share2, UserRound,
+  Award, BarChart3, Bell, BriefcaseBusiness, ChevronLeft, ExternalLink, FileText, FolderKanban,
+  Globe, GraduationCap, History, Home, Image, LayoutDashboard, LogOut, Menu, MessageSquare,
+  ScrollText, Search, Settings, Share2, Trophy, UserRound, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import { useAdminSession } from '../../../lib/auth'
 import { isSupabaseConfigured, supabase } from '../../../lib/supabase'
 import { adminService } from '../../../services/admin'
+import { useQuery } from '@tanstack/react-query'
 
-const items = [
-  ['Overview', '/admin', LayoutDashboard],
-  ['Profile', '/admin/profile', UserRound],
-  ['Homepage', '/admin/homepage', Home],
-  ['Projects', '/admin/projects', FolderKanban],
-  ['Experience', '/admin/experience', BriefcaseBusiness],
-  ['Skills', '/admin/skills', Activity],
-  ['Education', '/admin/education', GraduationCap],
-  ['Certifications', '/admin/certifications', Award],
-  ['Achievements', '/admin/achievements', Award],
-  ['Messages', '/admin/messages', MessageSquare],
-  ['Media', '/admin/media', Image],
-  ['Resume', '/admin/resume', BriefcaseBusiness],
-  ['Social links', '/admin/social-links', Share2],
-  ['SEO', '/admin/seo', LinkIcon],
-  ['Settings', '/admin/settings', Settings],
-  ['Activity', '/admin/activity', Activity],
-  ['Analytics', '/admin/analytics', BarChart3],
-  ['Revisions', '/admin/revisions', History],
-] as const
+type NavItem = { label: string; to: string; icon: LucideIcon; keywords?: string }
+type NavGroup = { heading: string; items: NavItem[] }
+
+const navGroups: NavGroup[] = [
+  {
+    heading: 'Workspace',
+    items: [
+      { label: 'Overview', to: '/admin', icon: LayoutDashboard, keywords: 'dashboard home stats' },
+      { label: 'Analytics', to: '/admin/analytics', icon: BarChart3, keywords: 'traffic views conversions' },
+    ],
+  },
+  {
+    heading: 'Portfolio Content',
+    items: [
+      { label: 'Profile', to: '/admin/profile', icon: UserRound, keywords: 'bio avatar location' },
+      { label: 'Homepage', to: '/admin/homepage', icon: Home, keywords: 'sections visibility hero' },
+      { label: 'Projects', to: '/admin/projects', icon: FolderKanban, keywords: 'work case studies portfolio' },
+      { label: 'Experience', to: '/admin/experience', icon: BriefcaseBusiness, keywords: 'jobs career timeline' },
+      { label: 'Skills', to: '/admin/skills', icon: Wrench, keywords: 'tech stack categories' },
+      { label: 'Education', to: '/admin/education', icon: GraduationCap, keywords: 'degree university' },
+      { label: 'Certifications', to: '/admin/certifications', icon: Award, keywords: 'credentials certificates' },
+      { label: 'Achievements', to: '/admin/achievements', icon: Trophy, keywords: 'awards honors' },
+    ],
+  },
+  {
+    heading: 'Inbox & Assets',
+    items: [
+      { label: 'Messages', to: '/admin/messages', icon: MessageSquare, keywords: 'inbox contact emails' },
+      { label: 'Media', to: '/admin/media', icon: Image, keywords: 'images files storage' },
+      { label: 'Resume', to: '/admin/resume', icon: FileText, keywords: 'cv pdf download' },
+    ],
+  },
+  {
+    heading: 'System',
+    items: [
+      { label: 'Social links', to: '/admin/social-links', icon: Share2, keywords: 'github linkedin links' },
+      { label: 'SEO', to: '/admin/seo', icon: Globe, keywords: 'meta title description og' },
+      { label: 'Settings', to: '/admin/settings', icon: Settings, keywords: 'site config footer brand' },
+      { label: 'Activity', to: '/admin/activity', icon: ScrollText, keywords: 'audit log events' },
+      { label: 'Revisions', to: '/admin/revisions', icon: History, keywords: 'restore backup history' },
+    ],
+  },
+]
+
+const allItems = [
+  ...navGroups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.heading }))),
+  { label: 'Generate CV', to: '/admin/resume/preview', icon: FileText, group: 'Quick action', keywords: 'pdf export builder' },
+]
 
 export function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null)
   const [logoutError, setLogoutError] = useState('')
+  const [jumpQuery, setJumpQuery] = useState('')
+  const [jumpOpenPath, setJumpOpenPath] = useState<string | null>(null)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const searchBoxRef = useRef<HTMLDivElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const client = supabase
   const { authorized, loading, session } = useAdminSession()
+  const mobileOpen = mobileOpenPath === location.pathname
+  const jumpOpen = jumpOpenPath === location.pathname
+
   const notifications = useQuery({
     queryKey: ['admin-unread-messages'],
     queryFn: () => adminService.unreadMessageCount(),
     enabled: isSupabaseConfigured && authorized,
     refetchInterval: 60_000,
   })
-  const current = items.find(([ ,to]) => location.pathname === to)?.[0]
-    ?? items.find(([ ,to]) => to !== '/admin' && location.pathname.startsWith(`${to}/`))?.[0]
+
+  const current = allItems.find(({ to }) => location.pathname === to)?.label
+    ?? allItems.find(({ to }) => to !== '/admin' && location.pathname.startsWith(`${to}/`))?.label
     ?? 'Admin'
+
+  const searchResults = useMemo(() => {
+    const query = jumpQuery.trim().toLowerCase()
+    if (!query) return allItems.slice(0, 8)
+    return allItems.filter((item) => `${item.label} ${item.group} ${item.keywords ?? ''}`.toLowerCase().includes(query)).slice(0, 8)
+  }, [jumpQuery])
+
+  useEffect(() => {
+    document.title = `${current} | Portfolio CMS`
+  }, [current])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setJumpOpenPath(location.pathname)
+        searchInputRef.current?.focus()
+      } else if (event.key === 'Escape') {
+        setJumpOpenPath(null)
+        setMobileOpenPath(null)
+      }
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) {
+        setJumpOpenPath(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [location.pathname])
 
   if (!isSupabaseConfigured || !client) {
     return <Navigate to="/admin/login" replace />
@@ -76,50 +147,145 @@ export function AdminLayout() {
     navigate('/admin/login', { replace: true })
   }
 
+  const selectJumpResult = (to: string) => {
+    navigate(to)
+    setJumpOpenPath(null)
+    setJumpQuery('')
+  }
+
   return (
     <div className={collapsed ? 'admin-shell is-collapsed' : 'admin-shell'}>
       <aside className={mobileOpen ? 'admin-sidebar is-mobile-open' : 'admin-sidebar'}>
         <div className="admin-brand">
-          <span className="brand-mark">CO</span>
-          {!collapsed && <strong>Portfolio CMS</strong>}
+          <Link to="/admin" className="admin-brand-link" title="Portfolio CMS">
+            <span className="brand-mark">CO</span>
+            {!collapsed && <strong>Portfolio CMS</strong>}
+          </Link>
+          <button
+            className="collapse-button"
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <ChevronLeft size={16} />
+          </button>
         </div>
+
         <nav aria-label="Dashboard navigation">
-          {items.map(([label, to, Icon]) => (
-            <NavLink key={to} to={to} end={to === '/admin'} onClick={() => setMobileOpen(false)}>
-              <Icon size={18} />
-              {!collapsed && <span>{label}</span>}
-            </NavLink>
+          {navGroups.map((group) => (
+            <div className="admin-nav-group" key={group.heading}>
+              {!collapsed && <span className="admin-nav-heading">{group.heading}</span>}
+              {group.items.map(({ label, to, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/admin'}
+                  title={collapsed ? label : undefined}
+                  onClick={() => setMobileOpenPath(null)}
+                >
+                  <Icon size={17} />
+                  {!collapsed && <span>{label}</span>}
+                  {!collapsed && to === '/admin/messages' && Boolean(notifications.data) && (
+                    <span className="nav-badge">{notifications.data}</span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
-        <button
-          className="collapse-button"
-          type="button"
-          onClick={() => setCollapsed((value) => !value)}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          <ChevronLeft size={18} />
-        </button>
+
+        <div className="admin-sidebar-footer">
+          <Link className="sidebar-site-link" to="/" target="_blank" rel="noreferrer" title={collapsed ? 'View live site' : undefined}>
+            <ExternalLink size={16} />
+            {!collapsed && <span>View live site</span>}
+          </Link>
+        </div>
       </aside>
 
-      {mobileOpen && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setMobileOpenPath(null)} />}
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <button className="mobile-menu" type="button" onClick={() => setMobileOpen(true)} aria-label="Open dashboard navigation">
+          <button className="mobile-menu" type="button" onClick={() => setMobileOpenPath(location.pathname)} aria-label="Open dashboard navigation">
             <Menu size={20} />
           </button>
           <div className="breadcrumbs"><span>Admin</span><b>/</b><strong>{current}</strong></div>
           <div className="admin-tools">
-            <label className="admin-search">
-              <Search size={16} />
-              <input type="search" placeholder="Search" aria-label="Search dashboard" />
-            </label>
-            <Link className="notification-button" to="/admin/messages" aria-label={`${notifications.data ?? 0} unread messages`} title={`${notifications.data ?? 0} unread messages`}>
+            <div className="admin-jump-wrap" ref={searchBoxRef}>
+              <label className="admin-search">
+                <Search size={15} />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={jumpQuery}
+                  onFocus={() => {
+                    setJumpOpenPath(location.pathname)
+                    setActiveIndex(0)
+                  }}
+                  onChange={(event) => {
+                    setJumpQuery(event.target.value)
+                    setJumpOpenPath(location.pathname)
+                    setActiveIndex(0)
+                  }}
+                  onKeyDown={(event) => {
+                    if (!jumpOpen || !searchResults.length) return
+                    if (event.key === 'ArrowDown') {
+                      event.preventDefault()
+                      setActiveIndex((index) => (index + 1) % searchResults.length)
+                    } else if (event.key === 'ArrowUp') {
+                      event.preventDefault()
+                      setActiveIndex((index) => (index - 1 + searchResults.length) % searchResults.length)
+                    } else if (event.key === 'Enter') {
+                      event.preventDefault()
+                      selectJumpResult(searchResults[activeIndex]?.to ?? searchResults[0].to)
+                    }
+                  }}
+                  placeholder="Jump to section..."
+                  aria-label="Quick jump to CMS section"
+                />
+                <kbd className="search-kbd">Ctrl K</kbd>
+              </label>
+
+              {jumpOpen && (
+                <div className="admin-jump-menu" role="listbox" aria-label="CMS sections">
+                  {searchResults.length ? searchResults.map((item, index) => {
+                    const Icon = item.icon
+                    return (
+                      <button
+                        key={item.to}
+                        type="button"
+                        role="option"
+                        aria-selected={index === activeIndex}
+                        className={index === activeIndex ? 'admin-jump-item is-active' : 'admin-jump-item'}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => selectJumpResult(item.to)}
+                      >
+                        <Icon size={15} />
+                        <span>{item.label}</span>
+                        <small>{item.group}</small>
+                      </button>
+                    )
+                  }) : (
+                    <div className="admin-jump-empty">No matching sections</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <Link
+              className="notification-button"
+              to="/admin/messages"
+              aria-label={`${notifications.data ?? 0} unread messages`}
+              title={`${notifications.data ?? 0} unread messages`}
+            >
               <Bell size={17} />
               {Boolean(notifications.data) && <span>{notifications.data}</span>}
             </Link>
-            <span className="admin-email">{session?.user.email}</span>
-            <button className="signout-button" type="button" onClick={() => void signOut()}><LogOut size={16} /><span>Sign out</span></button>
+            <span className="admin-email" title={session?.user.email ?? undefined}>{session?.user.email}</span>
+            <button className="signout-button" type="button" onClick={() => void signOut()} title="Sign out">
+              <LogOut size={16} /><span>Sign out</span>
+            </button>
           </div>
         </header>
         {logoutError && <p className="form-error admin-toast" role="alert">Sign out failed: {logoutError}</p>}
