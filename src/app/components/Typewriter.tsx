@@ -14,7 +14,7 @@ export interface TypewriterProps {
 interface TypewriterState {
   phraseIndex: number
   charCount: number
-  phase: 'typing' | 'deleting'
+  phase: 'typing' | 'deleting' | 'pausing'
 }
 
 const INITIAL_STATE: TypewriterState = {
@@ -51,11 +51,11 @@ export const Typewriter = memo(function Typewriter({
   cursorClassName = 'typewriter-cursor',
 }: TypewriterProps) {
   const prefersReducedMotion = usePrefersReducedMotion()
-  const phraseSignature = phrases.map((phrase) => phrase.trim()).filter(Boolean).join('\u0000')
   const cleanPhrases = useMemo(
-    () => (phraseSignature ? phraseSignature.split('\u0000') : []),
-    [phraseSignature],
+    () => phrases.map((phrase) => phrase.trim()).filter(Boolean),
+    [phrases],
   )
+  const phraseSignature = cleanPhrases.join('\u0000')
 
   const [state, setState] = useState<TypewriterState>(INITIAL_STATE)
 
@@ -69,9 +69,15 @@ export const Typewriter = memo(function Typewriter({
 
     const totalPhrases = cleanPhrases.length
     const activePhrase = cleanPhrases[safeIndex] ?? ''
-    const delay = state.phase === 'typing'
-      ? (safeCharCount >= activePhrase.length ? pauseDurationMs : typingSpeedMs)
-      : (safeCharCount <= 0 ? Math.max(180, typingSpeedMs) : deletingSpeedMs)
+    let delay = typingSpeedMs
+
+    if (state.phase === 'typing') {
+      delay = safeCharCount >= activePhrase.length ? pauseDurationMs : typingSpeedMs
+    } else if (state.phase === 'pausing') {
+      delay = pauseDurationMs
+    } else {
+      delay = safeCharCount <= 0 ? Math.max(120, typingSpeedMs) : deletingSpeedMs
+    }
 
     const timerId = window.setTimeout(() => {
       setState((previous) => {
@@ -83,6 +89,10 @@ export const Typewriter = memo(function Typewriter({
           if (chars < target.length) {
             return { phraseIndex: index, charCount: chars + 1, phase: 'typing' }
           }
+          return { phraseIndex: index, charCount: chars, phase: 'deleting' }
+        }
+
+        if (previous.phase === 'pausing') {
           return { phraseIndex: index, charCount: chars, phase: 'deleting' }
         }
 
@@ -101,6 +111,7 @@ export const Typewriter = memo(function Typewriter({
     return () => window.clearTimeout(timerId)
   }, [
     shouldAnimate,
+    phraseSignature,
     cleanPhrases,
     safeIndex,
     safeCharCount,
