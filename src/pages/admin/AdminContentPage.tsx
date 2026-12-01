@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from '
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
-  Archive, ArrowDown, ArrowUp, Check, Edit3, Eye, FileText, History, ImagePlus, LoaderCircle, Plus, Search, Trash2, Upload, X,
+  Archive, ArrowDown, ArrowUp, Check, Edit3, Eye, ExternalLink, FileText, History, ImagePlus, LoaderCircle, Plus, Search, Trash2, Upload, X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '../../app/components/ConfirmDialog'
@@ -10,8 +10,9 @@ import { compressImage } from '../../lib/compressImage'
 import { getPublicStorageUrl, isSupabaseConfigured } from '../../lib/supabase'
 import { adminService, type AdminRecord, type AdminTable, type AdminValue } from '../../services/admin'
 
-type FieldKind = 'text' | 'textarea' | 'url' | 'image' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select'
+type FieldKind = 'text' | 'textarea' | 'url' | 'image' | 'file' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select'
 type ImageBucket = 'profile-media' | 'project-media'
+type FileBucket = 'certificates'
 type FieldDefinition = {
   key: string
   label: string
@@ -19,6 +20,7 @@ type FieldDefinition = {
   required?: boolean
   options?: { label: string; value: string }[]
   imageBucket?: ImageBucket
+  fileBucket?: FileBucket
 }
 type ModuleDefinition = { title: string; table: AdminTable; fields: FieldDefinition[] }
 
@@ -89,7 +91,7 @@ const modules: Record<string, ModuleDefinition> = {
       { key: 'expiration_date', label: 'Expiration date', kind: 'date' },
       { key: 'credential_id', label: 'Credential ID' },
       { key: 'credential_url', label: 'Verification URL', kind: 'url' },
-      { key: 'file_url', label: 'Certificate file URL', kind: 'url' },
+      { key: 'file_url', label: 'Certificate file', kind: 'file', fileBucket: 'certificates' },
       { key: 'is_featured', label: 'Featured certificate', kind: 'boolean' },
       { key: 'display_order', label: 'Display order', kind: 'number' },
       statusField,
@@ -101,7 +103,7 @@ const modules: Record<string, ModuleDefinition> = {
       { key: 'description', label: 'Description', kind: 'textarea' },
       { key: 'organization', label: 'Organization' },
       { key: 'achievement_date', label: 'Date', kind: 'date' },
-      { key: 'file_url', label: 'Supporting file URL', kind: 'url' },
+      { key: 'file_url', label: 'Supporting file', kind: 'file', fileBucket: 'certificates' },
       { key: 'is_featured', label: 'Featured achievement', kind: 'boolean' },
       { key: 'display_order', label: 'Display order', kind: 'number' },
       statusField,
@@ -228,9 +230,26 @@ function UploadProgressNotice({ progress }: { progress: UploadProgress }) {
   )
 }
 
-function ImageUploadField({
-  label, bucket, value, onChange,
+function MediaSourceOptions({
+  label, mode, uploading, onChange,
 }: {
+  label: string
+  mode: 'upload' | 'url'
+  uploading: boolean
+  onChange: (mode: 'upload' | 'url') => void
+}) {
+  return (
+    <div className="media-source-options" role="group" aria-label={`${label} source`}>
+      <button type="button" className={mode === 'upload' ? 'is-active' : ''} aria-pressed={mode === 'upload'} onClick={() => onChange('upload')} disabled={uploading}>Upload file</button>
+      <button type="button" className={mode === 'url' ? 'is-active' : ''} aria-pressed={mode === 'url'} onClick={() => onChange('url')} disabled={uploading}>Use URL</button>
+    </div>
+  )
+}
+
+function ImageUploadField({
+  id, label, bucket, value, onChange,
+}: {
+  id: string
   label: string
   bucket: ImageBucket
   value: string
@@ -241,6 +260,7 @@ function ImageUploadField({
   const [progress, setProgress] = useState<UploadProgress | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [source, setSource] = useState<'upload' | 'url'>('upload')
 
   const uploadPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -288,11 +308,103 @@ function ImageUploadField({
       {value
         ? <img className="image-upload-preview" src={value} alt={`Current ${label.toLowerCase()}`} />
         : <div className="image-upload-empty"><ImagePlus size={19} /><span>No photo selected</span></div>}
-      <div className="image-upload-actions">
-        <label className="button button-secondary upload-button image-upload-button"><Upload size={15} />{uploading ? 'Uploading...' : 'Choose photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => void uploadPhoto(event)} disabled={uploading} /></label>
-        {value && <button className="button button-secondary" type="button" onClick={() => { onChange(''); setNotice('Photo removed from this record. The file remains in the media library.') }} disabled={uploading}>Remove photo</button>}
+      <div className="image-upload-options">
+        <MediaSourceOptions label={label} mode={source} uploading={uploading} onChange={setSource} />
+        {source === 'upload' ? (
+          <div className="image-upload-actions">
+            <label className="button button-secondary upload-button image-upload-button"><Upload size={15} />{uploading ? 'Uploading...' : 'Choose image file'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => void uploadPhoto(event)} disabled={uploading} /></label>
+            {value && <button className="button button-secondary" type="button" onClick={() => { onChange(''); setNotice('Image removed from this record. The file remains in the media library.') }} disabled={uploading}>Remove image</button>}
+          </div>
+        ) : (
+          <label className="media-url-entry" htmlFor={`${id}-url`}>
+            <span>Image URL</span>
+            <input id={`${id}-url`} type="url" value={value} onChange={(event) => { onChange(event.target.value); setError(''); setNotice('') }} placeholder="https://example.com/image.jpg" />
+          </label>
+        )}
+        <p className="upload-hint">{source === 'upload' ? `Select an image from your device. JPEG, PNG, WebP or AVIF, maximum ${bucket === 'profile-media' ? '5' : '10'} MB.` : 'Paste a direct link to a publicly accessible image.'}</p>
       </div>
-      <p className="upload-hint">JPEG, PNG, WebP or AVIF. Maximum {bucket === 'profile-media' ? '5' : '10'} MB.</p>
+      {progress && <UploadProgressNotice progress={progress} />}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="cms-notice" role="status">{notice}</p>}
+    </div>
+  )
+}
+
+function FileUploadField({
+  id, label, bucket, value, onChange,
+}: {
+  id: string
+  label: string
+  bucket: FileBucket
+  value: string
+  onChange: (url: string) => void
+}) {
+  const queryClient = useQueryClient()
+  const [source, setSource] = useState<'upload' | 'url'>('upload')
+  const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState<UploadProgress | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const uploadFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const validation = uploadValidation(file, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], 10 * 1024 * 1024)
+    if (validation) {
+      setError(validation)
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setUploading(true)
+    setProgress({ phase: 'uploading', percent: 0 })
+    let uploadedPath = ''
+    try {
+      uploadedPath = await adminService.upload(bucket, file, (percent) => {
+        setProgress({ phase: 'uploading', percent })
+      })
+      const fileUrl = getPublicStorageUrl(bucket, uploadedPath)
+      if (!fileUrl) throw new Error('Supabase is not configured for file uploads.')
+      const auditWarning = await adminService.registerAsset(file, bucket, uploadedPath)
+      onChange(fileUrl)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-assets', 'media_assets'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-activity'] }),
+      ])
+      setNotice(auditWarning ? `File uploaded. Activity logging failed: ${auditWarning}` : 'File uploaded.')
+    } catch (reason) {
+      const storageNote = uploadedPath ? ' The uploaded file may remain in storage.' : ''
+      setError(`${errorText(reason)}${storageNote}`)
+    } finally {
+      setProgress(null)
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div className="file-upload-control">
+      <div className="file-upload-current">
+        {value
+          ? <><FileText size={20} /><span>Attachment selected</span><a href={value} target="_blank" rel="noreferrer">Open file <ExternalLink size={13} /></a></>
+          : <><FileText size={20} /><span>No file selected</span></>}
+      </div>
+      <div className="file-upload-options">
+        <MediaSourceOptions label={label} mode={source} uploading={uploading} onChange={setSource} />
+        {source === 'upload' ? (
+          <div className="image-upload-actions">
+            <label className="button button-secondary upload-button image-upload-button"><Upload size={15} />{uploading ? 'Uploading...' : 'Choose file'}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => void uploadFile(event)} disabled={uploading} /></label>
+            {value && <button className="button button-secondary" type="button" onClick={() => { onChange(''); setNotice('File removed from this record. The uploaded file remains in the media library.') }} disabled={uploading}>Remove file</button>}
+          </div>
+        ) : (
+          <label className="media-url-entry" htmlFor={`${id}-url`}>
+            <span>File URL</span>
+            <input id={`${id}-url`} type="url" value={value} onChange={(event) => { onChange(event.target.value); setError(''); setNotice('') }} placeholder="https://example.com/file.pdf" />
+          </label>
+        )}
+        <p className="upload-hint">{source === 'upload' ? 'PDF, JPEG, PNG or WebP. Maximum 10 MB.' : 'Paste a publicly accessible URL to the file.'}</p>
+      </div>
       {progress && <UploadProgressNotice progress={progress} />}
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="cms-notice" role="status">{notice}</p>}
@@ -575,8 +687,21 @@ function ContentForm({
               <div className="cms-field" key={field.key}>
                 <span>{field.label}{field.required && <b> *</b>}</span>
                 <ImageUploadField
+                  id={field.key}
                   label={field.label}
                   bucket={field.imageBucket}
+                  value={String(value)}
+                  onChange={(url) => updateFieldValue(field.key, url)}
+                />
+              </div>
+            )
+            if (kind === 'file' && field.fileBucket) return (
+              <div className="cms-field" key={field.key}>
+                <span>{field.label}{field.required && <b> *</b>}</span>
+                <FileUploadField
+                  id={field.key}
+                  label={field.label}
+                  bucket={field.fileBucket}
                   value={String(value)}
                   onChange={(url) => updateFieldValue(field.key, url)}
                 />
