@@ -1,6 +1,8 @@
 import { supabase } from '../lib/supabase'
 import type { AnalyticsSummary, JsonValue } from '../types/database'
 
+export type UploadProgressHandler = (percent: number) => void
+
 export type AdminTable =
   | 'profiles'
   | 'site_settings'
@@ -138,9 +140,50 @@ export const adminService = {
     return recordAction('updated', 'contact_message', id)
   },
 
-  async upload(bucket: string, file: File) {
+  async upload(bucket: string, file: File, onProgress?: UploadProgressHandler) {
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
     const path = `${crypto.randomUUID()}-${safeName}`
+    if (onProgress) {
+      const { data: sessionData, error: sessionError } = await client().auth.getSession()
+      if (sessionError) throw sessionError
+      if (!sessionData.session) throw new Error('Sign in before uploading files.')
+
+      const baseUrl = import.meta.env.VITE_SUPABASE_URL.replace(/\/+$/, '')
+      const endpoint = `${baseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${encodeURIComponent(path)}`
+      return new Promise<string>((resolve, reject) => {
+        const request = new XMLHttpRequest()
+        request.open('POST', endpoint)
+        request.setRequestHeader('Authorization', `Bearer ${sessionData.session.access_token}`)
+        request.setRequestHeader('apikey', import.meta.env.VITE_SUPABASE_ANON_KEY)
+        request.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+        request.setRequestHeader('cache-control', '3600')
+        request.setRequestHeader('x-upsert', 'false')
+        request.upload.onprogress = (event) => {
+          if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100))
+        }
+        request.onerror = () => reject(new Error('The upload failed due to a network error.'))
+        request.onabort = () => reject(new Error('The upload was cancelled.'))
+        request.onload = () => {
+          if (request.status >= 200 && request.status < 300) {
+            onProgress(100)
+            resolve(path)
+            return
+          }
+          let message = `Upload failed (HTTP ${request.status}).`
+          try {
+            const response: unknown = JSON.parse(request.responseText)
+            if (response && typeof response === 'object' && 'message' in response && typeof response.message === 'string') {
+              message = response.message
+            }
+          } catch {
+            if (request.responseText) message = request.responseText
+          }
+          reject(new Error(message))
+        }
+        request.send(file)
+      })
+    }
+
     const { data, error } = await client().storage.from(bucket).upload(path, file, {
       cacheControl: '3600',
       upsert: false,
@@ -148,6 +191,48 @@ export const adminService = {
     })
     if (error) throw error
     return data.path
+  },
+
+  async projectImages(projectId: string): Promise<ProjectImageRecord[]> {
+    const { data, error } = await client()
+      .from('project_images')
+      .select('*')
+      .eq('project_id', projectId)
+      .order('display_order')
+    if (error) throw error
+    return (data ?? []) as unknown as ProjectImageRecord[]
+  },
+
+  async addProjectImage(projectId: string, imageUrl: string, altText: string, displayOrder: number) {
+    const { error } = await client().from('project_images').insert({
+      project_id: projectId,
+      image_url: imageUrl,
+      alt_text: altText.trim() || null,
+      display_order: displayOrder,
+    })
+    if (error) throw error
+    return recordAction('added_gallery_image', 'project', projectId)
+  },
+
+  async reorderProjectImages(projectId: string, imageIds: string[]) {
+    const { error } = await client().rpc('reorder_project_images', {
+      p_project_id: projectId,
+      p_image_ids: imageIds,
+    })
+    if (error) throw error
+    return recordAction('reordered_gallery_images', 'project', projectId)
+  },
+
+  async updateProjectImageAltText(id: string, altText: string) {
+    const { error } = await client().from('project_images').update({ alt_text: altText.trim() || null }).eq('id', id)
+    if (error) throw error
+    return recordAction('updated_gallery_image_alt_text', 'project_image', id)
+  },
+
+  async removeProjectImage(id: string) {
+    const { error } = await client().from('project_images').delete().eq('id', id)
+    if (error) throw error
+    return recordAction('removed_gallery_image', 'project_image', id)
   },
 
   async createSignedUrl(bucket: string, path: string) {
@@ -169,6 +254,19 @@ export const adminService = {
   },
 
   async deleteAsset(id: string, bucket: string, path: string) {
+    if (bucket === 'project-media') {
+      const imageUrl = client().storage.from(bucket).getPublicUrl(path).data.publicUrl
+      const [galleryReferences, mainImageReferences] = await Promise.all([
+        client().from('project_images').select('id', { count: 'exact', head: true }).eq('image_url', imageUrl),
+        client().from('projects').select('id', { count: 'exact', head: true }).eq('main_image_url', imageUrl),
+      ])
+      const referenceError = galleryReferences.error ?? mainImageReferences.error
+      if (referenceError) throw referenceError
+      if ((galleryReferences.count ?? 0) > 0 || (mainImageReferences.count ?? 0) > 0) {
+        throw new Error('This image is in use by a project. Remove its project references before deleting the media asset.')
+      }
+    }
+
     const storageResult = await client().storage.from(bucket).remove([path])
     if (storageResult.error) throw storageResult.error
     const { error } = await client().from('media_assets').delete().eq('id', id)
@@ -213,4 +311,13 @@ export const adminService = {
     if (error) throw error
     return recordAction('deleted', 'resume_version', id)
   },
+}
+
+export interface ProjectImageRecord {
+  id: string
+  project_id: string
+  image_url: string
+  alt_text: string | null
+  display_order: number
+  created_at: string
 }

@@ -2,9 +2,10 @@ import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
-  Archive, Check, Edit3, Eye, FileText, History, LoaderCircle, Plus, Search, Trash2, Upload, X,
+  Archive, ArrowDown, ArrowUp, Check, Edit3, Eye, FileText, History, ImagePlus, LoaderCircle, Plus, Search, Trash2, Upload, X,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { compressImage } from '../../lib/compressImage'
 import { getPublicStorageUrl, isSupabaseConfigured } from '../../lib/supabase'
 import { adminService, type AdminRecord, type AdminTable, type AdminValue } from '../../services/admin'
 
@@ -190,6 +191,183 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
 }
 
+type UploadProgress = { phase: 'processing' } | { phase: 'uploading'; percent: number }
+
+function UploadProgressNotice({ progress }: { progress: UploadProgress }) {
+  return (
+    <div className="upload-progress" role="status" aria-live="polite">
+      <span>{progress.phase === 'processing' ? 'Optimizing image...' : `Uploading ${progress.percent}%`}</span>
+      {progress.phase === 'processing'
+        ? <LoaderCircle className="spin" size={16} />
+        : <div className="upload-progress-track" role="progressbar" aria-label="File upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><span style={{ width: `${progress.percent}%` }} /></div>}
+    </div>
+  )
+}
+
+function ProjectLivePreview({ values, images = [] }: { values: Record<string, string | boolean>; images?: { id: string; image_url: string; alt_text: string | null }[] }) {
+  const title = String(values.title ?? '').trim() || 'Project title'
+  const imageUrl = String(values.main_image_url ?? '').trim() || images[0]?.image_url
+  const description = String(values.full_description ?? '').trim()
+  const technologies = String(values.technologies ?? '').split(/\r?\n/).map((technology) => technology.trim()).filter(Boolean)
+  const status = String(values.status ?? 'draft')
+
+  return (
+    <article className="project-draft-preview">
+      <div className="project-draft-heading"><div><p className="eyebrow">Live draft preview</p><h3>Project detail</h3></div><span className={`status-badge status-${status}`}>{status}</span></div>
+      {imageUrl ? <img className="project-draft-main-image" src={imageUrl} alt={title} /> : <div className="project-draft-image-placeholder"><ImagePlus size={24} /><span>Add a main image to preview it here</span></div>}
+      <h2>{title}</h2>
+      {String(values.category ?? '').trim() && <p className="project-draft-category">{String(values.category)}</p>}
+      {String(values.short_description ?? '').trim() && <p className="project-draft-summary">{String(values.short_description)}</p>}
+      {description && <p className="project-draft-description">{description}</p>}
+      {technologies.length > 0 && <div className="project-draft-technologies">{technologies.map((technology, index) => <span key={`${technology}-${index}`}>{technology}</span>)}</div>}
+      {images.length > 0 && <div className="project-draft-gallery">{images.map((image) => <img key={image.id} src={image.image_url} alt={image.alt_text ?? ''} />)}</div>}
+      <div className="project-draft-links">{Boolean(String(values.github_url ?? '').trim()) && <span>GitHub link</span>}{Boolean(String(values.live_url ?? '').trim()) && <span>Live project link</span>}</div>
+    </article>
+  )
+}
+
+function ProjectGallery({ projectId }: { projectId: string }) {
+  const queryClient = useQueryClient()
+  const images = useQuery({
+    queryKey: ['admin-project-images', projectId],
+    queryFn: () => adminService.projectImages(projectId),
+  })
+  const [altText, setAltText] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [progress, setProgress] = useState<UploadProgress | null>(null)
+  const [working, setWorking] = useState(false)
+  const [altEdits, setAltEdits] = useState<Record<string, string>>({})
+
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin-project-images', projectId] }),
+      queryClient.invalidateQueries({ queryKey: ['admin-assets', 'media_assets'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin-activity'] }),
+      invalidatePublicQueries(queryClient, 'projects'),
+    ])
+  }
+
+  const uploadImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const validation = uploadValidation(file, ['image/jpeg', 'image/png', 'image/webp', 'image/avif'], 10 * 1024 * 1024)
+    if (validation) {
+      setError(validation)
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setWorking(true)
+    setProgress({ phase: 'processing' })
+    let uploadedPath = ''
+    try {
+      const optimized = await compressImage(file)
+      setProgress({ phase: 'uploading', percent: 0 })
+      uploadedPath = await adminService.upload('project-media', optimized, (percent) => {
+        setProgress({ phase: 'uploading', percent })
+      })
+      const imageUrl = getPublicStorageUrl('project-media', uploadedPath)
+      if (!imageUrl) throw new Error('Supabase is not configured for project image uploads.')
+      const auditWarning = await adminService.registerAsset(optimized, 'project-media', uploadedPath)
+      const nextOrder = Math.max(-1, ...(images.data ?? []).map((image) => image.display_order)) + 1
+      await adminService.addProjectImage(projectId, imageUrl, altText, nextOrder)
+      await refresh()
+      setAltText('')
+      setNotice(auditWarning ? `Image added to the gallery, but activity logging failed: ${auditWarning}` : `${optimized.name} added to the gallery.`)
+    } catch (reason) {
+      const storageNote = uploadedPath ? ' The uploaded file may remain in project media storage.' : ''
+      setError(`${errorText(reason)}${storageNote}`)
+    } finally {
+      setProgress(null)
+      setWorking(false)
+    }
+  }
+
+  const moveImage = async (index: number, offset: -1 | 1) => {
+    if (!images.data) return
+    const destination = index + offset
+    if (destination < 0 || destination >= images.data.length) return
+    const reordered = [...images.data]
+    const [image] = reordered.splice(index, 1)
+    reordered.splice(destination, 0, image)
+    setError('')
+    setWorking(true)
+    try {
+      const auditWarning = await adminService.reorderProjectImages(projectId, reordered.map((item) => item.id))
+      await refresh()
+      setNotice(auditWarning ? `Gallery order updated, but activity logging failed: ${auditWarning}` : 'Gallery order updated.')
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const removeImage = async (image: NonNullable<typeof images.data>[number]) => {
+    if (!window.confirm('Remove this image from the project gallery? The uploaded file remains available in the media library.')) return
+    setError('')
+    setWorking(true)
+    try {
+      const auditWarning = await adminService.removeProjectImage(image.id)
+      await refresh()
+      setNotice(auditWarning ? `Image removed, but activity logging failed: ${auditWarning}` : 'Image removed from the gallery.')
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const saveAltText = async (image: NonNullable<typeof images.data>[number]) => {
+    const altTextValue = altEdits[image.id] ?? image.alt_text ?? ''
+    setError('')
+    setWorking(true)
+    try {
+      const auditWarning = await adminService.updateProjectImageAltText(image.id, altTextValue)
+      setAltEdits((current) => {
+        const next = { ...current }
+        delete next[image.id]
+        return next
+      })
+      await refresh()
+      setNotice(auditWarning ? `Image alt text saved, but activity logging failed: ${auditWarning}` : 'Image alt text saved.')
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <section className="project-gallery-editor" aria-labelledby="project-gallery-title">
+      <div className="project-gallery-heading"><div><h3 id="project-gallery-title">Project gallery</h3><p>Upload screenshots or supporting images (10 MB maximum). Images are optimized before upload.</p></div><span>{images.data?.length ?? 0} images</span></div>
+      <label className="cms-field"><span>Image alt text</span><input value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="Describe this image for accessibility" /></label>
+      <label className="button button-secondary upload-button project-gallery-upload"><ImagePlus size={16} /> Add gallery image<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => void uploadImage(event)} disabled={working} /></label>
+      {progress && <UploadProgressNotice progress={progress} />}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="cms-notice" role="status">{notice}</p>}
+      {images.error && <p className="form-error" role="alert">Gallery could not be loaded: {errorText(images.error)}</p>}
+      {images.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" size={18} /> Loading gallery...</div> : images.data?.length ? (
+        <div className="project-gallery-admin-grid">{images.data.map((image, index) => (
+          <article className="project-gallery-admin-card" key={image.id}>
+            <img src={image.image_url} alt={image.alt_text ?? ''} />
+            <label className="gallery-alt-field"><span>Alt text</span><input aria-label="Gallery image alt text" value={altEdits[image.id] ?? image.alt_text ?? ''} onChange={(event) => setAltEdits((current) => ({ ...current, [image.id]: event.target.value }))} disabled={working} /></label>
+            <div className="row-actions">
+              <button type="button" aria-label="Save image alt text" onClick={() => void saveAltText(image)} disabled={working || (altEdits[image.id] ?? image.alt_text ?? '') === (image.alt_text ?? '')}><Check size={15} /></button>
+              <button type="button" aria-label="Move image up" onClick={() => void moveImage(index, -1)} disabled={working || index === 0}><ArrowUp size={15} /></button>
+              <button type="button" aria-label="Move image down" onClick={() => void moveImage(index, 1)} disabled={working || index === (images.data?.length ?? 0) - 1}><ArrowDown size={15} /></button>
+              <button type="button" className="danger-action" aria-label="Remove image from gallery" onClick={() => void removeImage(image)} disabled={working}><Trash2 size={15} /></button>
+            </div>
+          </article>
+        ))}</div>
+      ) : <div className="cms-empty"><ImagePlus size={22} /><strong>No gallery images yet</strong><p>Upload supporting images for the project detail page.</p></div>}
+    </section>
+  )
+}
+
 async function invalidatePublicQueries(queryClient: QueryClient, table: AdminTable) {
   const keys: Record<string, string[][]> = {
     profiles: [['profile'], ['profile-about']],
@@ -221,6 +399,12 @@ function ContentForm({
 }) {
   const [values, setValues] = useState<Record<string, string | boolean>>(() => createFormValues(initialRecord, definition.fields))
   const [error, setError] = useState('')
+  const projectId = definition.table === 'projects' ? initialRecord?.id : undefined
+  const projectImages = useQuery({
+    queryKey: ['admin-project-images', projectId],
+    queryFn: () => adminService.projectImages(projectId ?? ''),
+    enabled: Boolean(projectId),
+  })
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -272,6 +456,14 @@ function ContentForm({
               </label>
             )
           })}
+          {definition.table === 'projects' && (
+            <>
+              <ProjectLivePreview values={values} images={projectImages.data ?? []} />
+              {projectId
+                ? <ProjectGallery projectId={projectId} />
+                : <p className="upload-hint">Save this project before adding gallery images. You can reopen it to manage the gallery.</p>}
+            </>
+          )}
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="cms-form-actions"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Saving...' : 'Save'}</button></div>
         </form>
@@ -524,6 +716,7 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
   const [uploading, setUploading] = useState(false)
   const [notice, setNotice] = useState('')
   const [preview, setPreview] = useState<AdminRecord | null>(null)
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null)
 
   const selectFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -537,35 +730,44 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
       'private-uploads': ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'application/pdf', 'text/plain'],
     }
     const accepted = resumeOnly ? ['application/pdf'] : acceptedByBucket[bucket] ?? []
-    const validation = uploadValidation(file, accepted, bucket === 'profile-media' ? 5 * 1024 * 1024 : 20 * 1024 * 1024)
+    const maxSize = bucket === 'profile-media' ? 5 : bucket === 'project-media' || bucket === 'certificates' ? 10 : 20
+    const validation = uploadValidation(file, accepted, maxSize * 1024 * 1024)
     if (validation) {
       setError(validation)
       return
     }
     setError('')
     setUploading(true)
+    setNotice('')
+    setUploadProgress(file.type.startsWith('image/') ? { phase: 'processing' } : { phase: 'uploading', percent: 0 })
     try {
-      const path = await adminService.upload(bucket, file)
+      const uploadFile = await compressImage(file)
+      setUploadProgress({ phase: 'uploading', percent: 0 })
+      const path = await adminService.upload(bucket, uploadFile, (percent) => {
+        setUploadProgress({ phase: 'uploading', percent })
+      })
       let auditWarning: string | null = null
       if (resumeOnly) {
         auditWarning = await adminService.save('resume_versions', {
-          file_name: file.name,
+          file_name: uploadFile.name,
           storage_path: path,
-          file_size: file.size,
+          file_size: uploadFile.size,
           is_published: false,
           is_visible: true,
         })
       } else {
-        auditWarning = await adminService.registerAsset(file, bucket, path)
+        auditWarning = await adminService.registerAsset(uploadFile, bucket, path)
       }
       await queryClient.invalidateQueries({ queryKey: ['admin-assets', table] })
       await queryClient.invalidateQueries({ queryKey: ['admin-activity'] })
       if (resumeOnly) await invalidatePublicQueries(queryClient, 'resume_versions')
-      setNotice(auditWarning ? `${file.name} uploaded, but activity logging failed: ${auditWarning}` : `${file.name} uploaded.`)
+      const compressionNote = uploadFile.size < file.size ? ` Optimized from ${formatSize(file.size)} to ${formatSize(uploadFile.size)}.` : ''
+      setNotice(auditWarning ? `${uploadFile.name} uploaded.${compressionNote} Activity logging failed: ${auditWarning}` : `${uploadFile.name} uploaded.${compressionNote}`)
     } catch (reason) {
       setError(errorText(reason))
     } finally {
       setUploading(false)
+      setUploadProgress(null)
     }
   }
 
@@ -606,8 +808,9 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
   return (
     <section>
       <div className="page-heading"><div><p className="eyebrow">{resumeOnly ? 'Current CV' : 'Storage'}</p><h1>{resumeOnly ? 'Resume' : 'Media library'}</h1></div><div className="media-upload-controls">{resumeOnly && <Link className="button button-secondary" to="/admin/resume/preview"><FileText size={16} /> Generate CV</Link>}{!resumeOnly && <select aria-label="Upload destination bucket" value={bucket} onChange={(event) => setBucket(event.target.value)}><option value="profile-media">Profile media (public)</option><option value="project-media">Project media (public)</option><option value="certificates">Certificates (public)</option><option value="documents">Documents (public)</option><option value="private-uploads">Private uploads</option></select>}<label className="button button-primary upload-button"><Upload size={16} />{uploading ? 'Uploading...' : resumeOnly ? 'Upload CV' : 'Upload file'}<input type="file" accept={resumeOnly ? 'application/pdf' : undefined} onChange={selectFile} disabled={uploading} /></label></div></div>
-      <p className="upload-hint">{resumeOnly ? 'PDF only, maximum 20 MB. Unpublished CV files stay private and are copied to the public documents bucket only when published.' : 'Choose a destination. Files in public buckets are publicly readable; keep draft/private files in Private uploads.'}</p>
+      <p className="upload-hint">{resumeOnly ? 'PDF only, maximum 20 MB. Unpublished CV files stay private and are copied to the public documents bucket only when published.' : 'Choose a destination. Images are optimized before upload. Limits: 5 MB for profile media, 10 MB for project media and certificates, and 20 MB for documents and private uploads. Files in public buckets are publicly readable; keep draft/private files in Private uploads.'}</p>
       {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="cms-notice" role="status">{notice}</p>}
+      {uploadProgress && <UploadProgressNotice progress={uploadProgress} />}
       {assets.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" />Loading files...</div> : assets.data?.length ? (
         <div className="asset-grid">{assets.data.map((row) => {
           const assetBucket = resumeOnly ? (row.is_published ? 'documents' : 'private-uploads') : String(row.bucket_name)

@@ -48,6 +48,7 @@ If you use the CLI, initialize its local project configuration before linking if
 - `20261201007_admin_analytics.sql`
 - `20261201008_content_revisions.sql`
 - `20261201009_api_grants.sql`
+- `20261201010_project_gallery_order.sql`
 
 ### Provision the initial administrator
 
@@ -60,7 +61,7 @@ Anonymous users cannot grant themselves admin access.
 
 ## CMS
 
-The admin CMS includes create/edit/delete workflows, draft publishing, search and pagination for core content; message triage; media and resume uploads; activity logging and restoration of previous content revisions; and profile, homepage, SEO, social links and site settings management. Unpublished CV files stay in the private storage bucket and are copied to the public documents bucket only when published.
+The admin CMS includes create/edit/delete workflows, draft publishing, search and pagination for core content; message triage; media and resume uploads; activity logging and restoration of previous content revisions; and profile, homepage, SEO, social links and site settings management. Project editing includes a live preview and ordered image gallery. Image uploads are optimized in the browser and report transfer progress. Unpublished CV files stay in the private storage bucket and are copied to the public documents bucket only when published.
 
 Analytics record page views, project views and completed contact submissions. The application stores a random in-memory session token and the referring hostname only; it does not collect IP addresses or personal identifiers.
 

@@ -357,6 +357,7 @@ export type Database = {
       publish_resume: { Args: { version_id: string; should_publish: boolean }; Returns: undefined }
       admin_analytics: { Args: { days?: number }; Returns: JsonValue }
       restore_content_revision: { Args: { revision_id: string }; Returns: undefined }
+      reorder_project_images: { Args: { p_project_id: string; p_image_ids: string[] }; Returns: undefined }
     }
     Enums: { publish_status: PublishStatus }
     CompositeTypes: Record<string, never>
