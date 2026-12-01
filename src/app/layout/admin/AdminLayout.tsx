@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award, BarChart3, Bell, BriefcaseBusiness, ChevronLeft, ExternalLink, FileText, FolderKanban,
   Globe, GraduationCap, History, Home, Image, LayoutDashboard, LogOut, Menu, MessageSquare,
-  ScrollText, Search, Settings, Share2, Trophy, UserRound, Wrench, type LucideIcon,
+  ScrollText, Search, Settings, Share2, Sparkles, Trophy, UserRound, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAdminSession } from '../../../lib/auth'
@@ -25,6 +25,7 @@ const navGroups: NavGroup[] = [
     heading: 'Portfolio Content',
     items: [
       { label: 'Profile', to: '/admin/profile', icon: UserRound, keywords: 'bio avatar location' },
+      { label: 'Hero & Typewriter', to: '/admin/hero', icon: Sparkles, keywords: 'typewriter greeting phrases hero' },
       { label: 'Homepage', to: '/admin/homepage', icon: Home, keywords: 'sections visibility hero' },
       { label: 'Projects', to: '/admin/projects', icon: FolderKanban, keywords: 'work case studies portfolio' },
       { label: 'Experience', to: '/admin/experience', icon: BriefcaseBusiness, keywords: 'jobs career timeline' },

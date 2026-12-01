@@ -478,6 +478,7 @@ function ProjectGallery({ projectId }: { projectId: string }) {
 async function invalidatePublicQueries(queryClient: QueryClient, table: AdminTable) {
   const keys: Record<string, string[][]> = {
     profiles: [['profile'], ['profile-about']],
+    homepage_sections: [['homepage-sections'], ['admin-hero-section']],
     projects: [['projects'], ['featured-projects']],
     experiences: [['experiences'], ['experience-preview']],
     skills: [['skills'], ['skills-preview']],

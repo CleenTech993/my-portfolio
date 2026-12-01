@@ -2,7 +2,7 @@ import { lazy } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight, Award, BarChart3, BriefcaseBusiness, FileText, FolderKanban,
-  MessageSquare, RefreshCw, UserRound, Wrench,
+  MessageSquare, RefreshCw, Sparkles, UserRound, Wrench,
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { isSupabaseConfigured } from '../../lib/supabase'
@@ -10,6 +10,7 @@ import { adminService } from '../../services/admin'
 import { AdminContentPage } from './AdminContentPage'
 
 const AdminAnalyticsPage = lazy(() => import('./AdminAnalyticsPage').then((module) => ({ default: module.AdminAnalyticsPage })))
+const HeroManagementPage = lazy(() => import('./HeroManagementPage').then((module) => ({ default: module.HeroManagementPage })))
 const ResumeGenerator = lazy(() => import('./ResumeGenerator').then((module) => ({ default: module.ResumeGenerator })))
 
 function Dashboard() {
@@ -109,6 +110,7 @@ function Dashboard() {
                   <Link className="button button-secondary" to="/admin/messages">Open inbox <ArrowRight size={14} /></Link>
                 </div>
                 <div className="quick-links-list">
+                  <Link to="/admin/hero"><Sparkles size={15} /> Customize hero &amp; typewriter phrases</Link>
                   <Link to="/admin/profile"><UserRound size={15} /> Update profile &amp; availability</Link>
                   <Link to="/admin/homepage"><FolderKanban size={15} /> Configure homepage sections</Link>
                 </div>
@@ -124,6 +126,7 @@ function Dashboard() {
 export function AdminPage() {
   const { pathname } = useLocation()
   if (pathname === '/admin') return <Dashboard />
+  if (pathname === '/admin/hero') return <HeroManagementPage />
   if (pathname === '/admin/analytics') return <AdminAnalyticsPage />
   if (pathname === '/admin/resume/preview') return <ResumeGenerator />
   const path = pathname.split('/').pop() ?? ''

@@ -121,6 +121,45 @@ export const adminService = {
     return data as unknown as AdminRecord | null
   },
 
+  async getHomepageSection(sectionKey: string) {
+    const { data, error } = await client()
+      .from('homepage_sections')
+      .select('*')
+      .eq('section_key', sectionKey)
+      .maybeSingle()
+    if (error) throw error
+    return data
+  },
+
+  async saveHomepageHero(
+    payload: {
+      title: string
+      subtitle: string
+      content: Record<string, JsonValue>
+      is_visible: boolean
+      status: 'draft' | 'published' | 'archived'
+    },
+    id?: string,
+  ): Promise<string | null> {
+    if (id) {
+      return this.save('homepage_sections', payload, id)
+    }
+    const { data, error } = await client()
+      .from('homepage_sections')
+      .upsert(
+        {
+          section_key: 'hero',
+          display_order: 0,
+          ...payload,
+        },
+        { onConflict: 'section_key' },
+      )
+      .select('id')
+      .single()
+    if (error) throw error
+    return recordAction(payload.status === 'published' ? 'published' : 'updated', 'homepage_sections', data?.id)
+  },
+
   async saveProfile(record: Partial<AdminRecord>, id?: string) {
     return this.save('profiles', record, id)
   },

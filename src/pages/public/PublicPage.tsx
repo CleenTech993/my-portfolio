@@ -9,6 +9,8 @@ import {
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import { GitHubMark, SocialLinks } from '../../app/components/SocialLinks'
+import { Typewriter } from '../../app/components/Typewriter'
+import { resolveHeroConfig } from '../../lib/heroConfig'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { portfolioService } from '../../services/portfolio'
 import type { Project } from '../../types/database'
@@ -53,16 +55,6 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
 }
 
-function compactHeroCopy(value: string) {
-  const text = value.trim().replace(/\s+/g, ' ')
-  const withoutGreeting = text.replace(/^hello,\s*i(?:'|’)m\s+[^,.]+,\s*/i, '')
-  const firstSentence = withoutGreeting.match(/^.{1,190}?[.!?](?=\s|$)/)?.[0]
-  if (firstSentence) return firstSentence
-  if (withoutGreeting.length <= 190) return withoutGreeting
-  const excerpt = withoutGreeting.slice(0, 190)
-  return `${excerpt.slice(0, excerpt.lastIndexOf(' '))}…`
-}
-
 function ResumeButton({ className = 'button button-secondary', hideWhenUnavailable = false }: { className?: string; hideWhenUnavailable?: boolean }) {
   const resume = useContent('resume', isSupabaseConfigured, () => portfolioService.getResume())
   if (!resume.data) {
@@ -94,15 +86,7 @@ function HomePage() {
   const owner = profile.data
   const sectionVisible = (key: string) => homepage.data?.find((section) => section.section_key === key)?.is_visible ?? true
   const heroSection = homepage.data?.find((section) => section.section_key === 'hero')
-  const configuredHeadline = heroSection?.title?.trim()
-  const headline = configuredHeadline && configuredHeadline.length <= 56
-    ? configuredHeadline
-    : owner?.full_name || 'Clinton Ochieng'
-  const introduction = compactHeroCopy(heroSection?.subtitle?.trim()
-    || owner?.introduction?.trim()
-    || owner?.biography?.trim()
-    || (configuredHeadline && configuredHeadline.length > 56 ? configuredHeadline : '')
-    || 'I create practical digital solutions and help people use technology with confidence.')
+  const heroConfig = resolveHeroConfig(heroSection, owner)
   const specialties = skills.data?.skills.slice(0, 5).map((skill) => skill.name)
   const heroTags = specialties?.length
     ? specialties
@@ -125,10 +109,20 @@ function HomePage() {
         <section className="hero-section">
           <motion.div className="hero-copy" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
             <p className="availability"><span /> {owner?.availability_status || 'Available for opportunities'}</p>
-            <p className="eyebrow">Hello, I&apos;m</p>
-            <h1>{headline}</h1>
-            <p className="hero-role">{owner?.professional_title || 'ICT Support & Software Development'}</p>
-            <p className="hero-introduction">{introduction}</p>
+            <p className="eyebrow hero-greeting">{heroConfig.greeting}</p>
+            <h1>{heroConfig.ownerName}</h1>
+            <p className="hero-typewriter-line">
+              {heroConfig.prefix && <span className="hero-typewriter-prefix">{heroConfig.prefix} </span>}
+              <Typewriter
+                phrases={heroConfig.phrases}
+                enabled={heroConfig.typingEnabled}
+                typingSpeedMs={heroConfig.typingSpeedMs}
+                deletingSpeedMs={heroConfig.deletingSpeedMs}
+                pauseDurationMs={heroConfig.pauseDurationMs}
+                fallbackText={owner?.professional_title || 'Software Developer'}
+              />
+            </p>
+            <p className="hero-introduction">{heroConfig.introParagraph}</p>
             <div className="hero-skill-tags" aria-label="Areas of expertise">
               {heroTags.map((tag) => <span key={tag}>{tag}</span>)}
             </div>
@@ -147,7 +141,7 @@ function HomePage() {
             <div className="hero-photo-frame">
               {owner?.profile_image_url
                 ? <img className="hero-portrait" src={owner.profile_image_url} alt={owner.full_name} loading="eager" />
-                : <div className="hero-portrait-placeholder" aria-label={`${headline} profile placeholder`}>CO</div>}
+                : <div className="hero-portrait-placeholder" aria-label={`${heroConfig.ownerName} profile placeholder`}>CO</div>}
             </div>
             <div className="hero-float-card hero-code-card">
               <span className="hero-card-icon"><CodeXml size={17} /></span>

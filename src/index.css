@@ -444,13 +444,14 @@ a {
   box-shadow: 0 0 12px rgba(52, 211, 153, 0.85);
 }
 
-.hero-copy > .eyebrow {
+.hero-copy > .eyebrow,
+.hero-greeting {
   color: #9aa8bd;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0.02em;
   text-transform: none;
-  margin-bottom: 9px;
+  margin: 0 0 9px;
 }
 
 .hero-copy h1 {
@@ -461,6 +462,65 @@ a {
   line-height: 1;
   letter-spacing: -0.06em;
   text-wrap: balance;
+}
+
+.hero-typewriter-line {
+  max-width: 660px;
+  min-height: 1.45em;
+  margin: 18px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.28em;
+  font-size: clamp(20px, 2.35vw, 30px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+  color: #f1f5f9;
+}
+
+.hero-typewriter-prefix {
+  color: #e2e8f0;
+}
+
+.typewriter-slot {
+  display: inline-flex;
+  align-items: baseline;
+  min-height: 1.35em;
+}
+
+.typewriter-text {
+  color: #38bdf8;
+  background: linear-gradient(95deg, #38bdf8 0%, #60a5fa 55%, #38bdf8 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 28px rgba(56, 189, 248, 0.35);
+}
+
+.typewriter-cursor {
+  display: inline-block;
+  width: 2.5px;
+  height: 0.96em;
+  margin-left: 4px;
+  transform: translateY(0.1em);
+  border-radius: 2px;
+  background: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.9);
+  animation: cursor-blink 0.95s steps(2, start) infinite;
+}
+
+.typewriter-cursor.is-paused {
+  animation: cursor-blink 1.05s ease-in-out infinite;
+}
+
+@keyframes cursor-blink {
+  0%, 45% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.08;
+  }
 }
 
 .hero-role {
@@ -477,15 +537,11 @@ a {
 }
 
 .hero-introduction {
-  display: -webkit-box;
   max-width: 590px;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
   color: #a5b1c4;
   line-height: 1.75;
   font-size: 15px;
-  margin: 19px 0 21px;
+  margin: 18px 0 22px;
 }
 
 .hero-skill-tags {
@@ -3902,6 +3958,233 @@ a {
 }
 
 /* ==========================================================================
+   Homepage Hero Management (Admin)
+   ========================================================================== */
+
+.hero-admin-page {
+  display: grid;
+  gap: 16px;
+}
+
+.hero-live-preview-card {
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 85% 15%, rgba(87, 46, 142, 0.2), transparent 45%),
+    radial-gradient(ellipse at 15% 85%, rgba(18, 73, 125, 0.18), transparent 45%),
+    #080b14;
+}
+
+.hero-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(30, 41, 59, 0.9);
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.hero-preview-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hero-reset-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.hero-preview-stage {
+  padding: 28px 26px 32px;
+}
+
+.hero-preview-stage h2 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 760;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+}
+
+.hero-preview-typewriter {
+  font-size: clamp(19px, 2vw, 25px);
+  margin-top: 14px;
+}
+
+.hero-preview-intro {
+  max-width: 600px;
+  margin: 14px 0 0;
+  color: #a5b1c4;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.hero-admin-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 14px;
+}
+
+.hero-admin-panel {
+  min-height: 0;
+}
+
+.hero-admin-panel-body {
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+
+.hero-copy-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hero-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #080b14;
+  cursor: pointer;
+}
+
+.hero-toggle-row div {
+  display: grid;
+  gap: 3px;
+}
+
+.hero-toggle-row strong {
+  font-size: 13px;
+  color: #e2e8f0;
+}
+
+.hero-toggle-row small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.hero-toggle-row input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: #2563eb;
+}
+
+.hero-range-field {
+  display: grid;
+  gap: 8px;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hero-range-field code {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #080b14;
+  color: var(--cyan);
+  font-size: 11px;
+}
+
+.hero-range-field input[type="range"] {
+  width: 100%;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.hero-phrases-panel {
+  grid-column: span 2;
+}
+
+.phrase-add-row {
+  display: flex;
+  gap: 10px;
+}
+
+.phrase-add-row input {
+  flex: 1;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #080b14;
+  color: white;
+  font-size: 13px;
+  outline: 0;
+}
+
+.phrase-add-row input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.phrase-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.phrase-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #080b14;
+}
+
+.phrase-index {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--cyan);
+  font: 700 11px ui-monospace, monospace;
+}
+
+.phrase-item input {
+  min-width: 0;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 0 10px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 13px;
+  outline: 0;
+}
+
+.phrase-item input:focus {
+  border-color: #2563eb;
+}
+
+.phrase-item .row-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.hero-phrases-empty {
+  min-height: 150px;
+}
+
+/* ==========================================================================
    Responsive Breakpoints & Reduced Motion
    ========================================================================== */
 
@@ -3978,8 +4261,12 @@ a {
   .asset-grid {
     grid-template-columns: repeat(3, 1fr);
   }
-  .analytics-chart-grid {
+  .analytics-chart-grid,
+  .hero-admin-grid {
     grid-template-columns: 1fr;
+  }
+  .hero-phrases-panel {
+    grid-column: span 1;
   }
 }
 
@@ -4041,8 +4328,29 @@ a {
   .hero-copy h1 {
     font-size: clamp(42px, 11vw, 58px);
   }
+  .hero-typewriter-line {
+    font-size: clamp(19px, 5vw, 24px);
+    margin-top: 14px;
+  }
   .hero-role {
     font-size: clamp(19px, 5.2vw, 24px);
+  }
+  .hero-admin-grid,
+  .hero-copy-fields {
+    grid-template-columns: 1fr;
+  }
+  .hero-phrases-panel {
+    grid-column: span 1;
+  }
+  .phrase-add-row {
+    flex-direction: column;
+  }
+  .phrase-item {
+    grid-template-columns: auto 1fr;
+  }
+  .phrase-item .row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
   }
   .hero-introduction {
     font-size: 14px;
@@ -4348,7 +4656,8 @@ a {
   .hero-code-card,
   .hero-location-card,
   .loading-card,
-  .spin {
+  .spin,
+  .typewriter-cursor {
     animation: none !important;
   }
   *,

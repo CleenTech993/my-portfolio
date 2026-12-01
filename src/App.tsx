@@ -31,6 +31,7 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminPage />} />
         <Route path="profile" element={<AdminPage />} />
+        <Route path="hero" element={<AdminPage />} />
         <Route path="homepage" element={<AdminPage />} />
         <Route path="projects" element={<AdminPage />} />
         <Route path="experience" element={<AdminPage />} />
