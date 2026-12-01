@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import {
-  ArrowLeft, ArrowRight, BriefcaseBusiness, CalendarDays, CodeXml, Download,
-  ExternalLink, Mail, MapPin,
+  ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarDays, CodeXml, Download,
+  ExternalLink, Mail, MapPin, Sparkles,
 } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { z } from 'zod'
@@ -86,34 +86,57 @@ function HomePage() {
   const owner = profile.data
   const sectionVisible = (key: string) => homepage.data?.find((section) => section.section_key === key)?.is_visible ?? true
   const heroSection = homepage.data?.find((section) => section.section_key === 'hero')
-  const headline = heroSection?.title?.trim() || (owner?.introduction?.trim()
-    ? owner.introduction
-    : 'Building technology solutions, connecting people and turning ideas into practical digital experiences.')
+  const configuredHeadline = heroSection?.title?.trim()
+  const headline = configuredHeadline && configuredHeadline.length <= 56
+    ? configuredHeadline
+    : owner?.full_name || 'Clinton Ochieng'
+  const introduction = heroSection?.subtitle?.trim()
+    || owner?.introduction?.trim()
+    || owner?.biography?.trim()
+    || (configuredHeadline && configuredHeadline.length > 56 ? configuredHeadline : '')
+    || 'I create practical digital solutions and help people use technology with confidence.'
+  const specialties = skills.data?.skills.slice(0, 5).map((skill) => skill.name)
+  const heroTags = specialties?.length
+    ? specialties
+    : ['ICT Support', 'Networking', 'Software Development', 'Digital Training']
 
   return (
     <>
       {sectionVisible('hero') && <section className="hero-section">
         <motion.div className="hero-copy" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
           <p className="availability"><span /> {owner?.availability_status || 'Available for opportunities'}</p>
-          <p className="eyebrow">Hello, I&apos;m Clinton</p>
+          <p className="eyebrow">Hello, I&apos;m</p>
           <h1>{headline}</h1>
-          <p className="hero-introduction">
-            {heroSection?.subtitle || owner?.biography || 'Computer Science graduate specializing in ICT support, networking and software development, with experience in digital training and AI data management.'}
-          </p>
+          <p className="hero-role">{owner?.professional_title || 'ICT Support & Software Development'}</p>
+          <p className="hero-introduction">{introduction}</p>
+          <div className="hero-skill-tags" aria-label="Areas of expertise">
+            {heroTags.map((tag) => <span key={tag}>{tag}</span>)}
+          </div>
           <div className="hero-actions">
-            <Link className="button button-primary" to="/projects">View projects <ArrowRight size={17} /></Link>
-            <ResumeButton />
+            <Link className="button button-primary hero-primary-action" to="/projects">View my work <ArrowUpRight size={17} /></Link>
+            <Link className="button button-secondary hero-secondary-action" to="/contact">Let&apos;s talk <ArrowRight size={17} /></Link>
           </div>
           <SocialLinks />
         </motion.div>
-        <motion.div className="profile-visual" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.08 }}>
-          <div className="profile-grid" aria-hidden="true" />
-          <div className="profile-card">
+        <motion.div className="hero-visual" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.08 }}>
+          <div className="hero-visual-glow" aria-hidden="true" />
+          <div className="hero-orbit hero-orbit-outer" aria-hidden="true" />
+          <div className="hero-orbit hero-orbit-inner" aria-hidden="true" />
+          <div className="hero-photo-frame">
             {owner?.profile_image_url
-              ? <img className="portrait-image" src={owner.profile_image_url} alt={owner.full_name} loading="eager" />
-              : <div className="portrait" aria-label="Clinton Ochieng profile placeholder"><span>CO</span></div>}
-            <div className="profile-meta"><MapPin size={15} /><span>{owner?.location || 'Ziwa, Kenya'}</span></div>
+              ? <img className="hero-portrait" src={owner.profile_image_url} alt={owner.full_name} loading="eager" />
+              : <div className="hero-portrait-placeholder" aria-label={`${headline} profile placeholder`}>CO</div>}
           </div>
+          <div className="hero-float-card hero-code-card">
+            <span className="hero-card-icon"><CodeXml size={17} /></span>
+            <span><small>Focused on</small><strong>{owner?.professional_title || 'Practical technology'}</strong></span>
+          </div>
+          <div className="hero-float-card hero-location-card">
+            <span className="hero-card-icon"><MapPin size={17} /></span>
+            <span><small>Based in</small><strong>{owner?.location || 'Kenya'}</strong></span>
+          </div>
+          <span className="hero-spark hero-spark-one" aria-hidden="true"><Sparkles size={17} /></span>
+          <span className="hero-spark hero-spark-two" aria-hidden="true"><Sparkles size={13} /></span>
         </motion.div>
       </section>}
 
