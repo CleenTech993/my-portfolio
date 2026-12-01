@@ -1,0 +1,8 @@
+-- Provisioning template:
+-- 1. Create the Supabase Auth user in Dashboard > Authentication > Users.
+-- 2. Replace the user UUID below.
+-- 3. Run this statement while connected with the Supabase migration role.
+--
+-- insert into public.app_admins (user_id, role)
+-- values ('00000000-0000-0000-0000-000000000000', 'owner')
+-- on conflict (user_id) do update set role = excluded.role;

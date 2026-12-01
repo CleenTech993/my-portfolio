@@ -1,0 +1,409 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { motion } from 'framer-motion'
+import {
+  ArrowLeft, ArrowRight, BriefcaseBusiness, CalendarDays, CodeXml, Download,
+  ExternalLink, Mail, MapPin,
+} from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { z } from 'zod'
+import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { portfolioService } from '../../services/portfolio'
+
+const contactSchema = z.object({
+  full_name: z.string().trim().min(2).max(120),
+  email: z.email().max(254),
+  subject: z.string().trim().max(150).optional(),
+  message: z.string().trim().min(10).max(5000),
+})
+
+function useContent<T>(key: string, enabled: boolean, loader: () => Promise<T>) {
+  return useQuery({
+    queryKey: [key],
+    queryFn: loader,
+    enabled,
+  })
+}
+
+function LoadingRows({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={compact ? 'loading-grid loading-grid-compact' : 'loading-grid'} aria-label="Loading content">
+      {[1, 2, 3].map((item) => <div className="loading-card" key={item} />)}
+    </div>
+  )
+}
+
+function EmptyContent({ message }: { message: string }) {
+  return <div className="empty-public-state">{message}</div>
+}
+
+function formatDate(value: string | null) {
+  if (!value) return 'Present'
+  return new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
+}
+
+function ResumeButton({ className = 'button button-secondary' }: { className?: string }) {
+  const resume = useContent('resume', isSupabaseConfigured, () => portfolioService.getResume())
+  if (!resume.data) {
+    return <button className={className} type="button" disabled><Download size={17} /> Download CV</button>
+  }
+  const url = supabase?.storage.from('documents').getPublicUrl(resume.data.storage_path).data.publicUrl
+  if (!url) return null
+  return <a className={className} href={url} target="_blank" rel="noreferrer"><Download size={17} /> Download CV</a>
+}
+
+function SocialLinks() {
+  const links = useContent('social-links', isSupabaseConfigured, () => portfolioService.getSocialLinks())
+  if (!links.data?.length) {
+    return (
+      <div className="social-row" aria-label="Social links">
+        <a href="mailto:hello@clintonochieng.com" aria-label="Email"><Mail size={18} /></a>
+        <a href="https://github.com/" target="_blank" rel="noreferrer" aria-label="GitHub"><CodeXml size={18} /></a>
+        <a href="https://linkedin.com/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><BriefcaseBusiness size={18} /></a>
+      </div>
+    )
+  }
+  return (
+    <div className="social-row" aria-label="Social links">
+      {links.data.map((link) => (
+        <a key={link.id} href={link.url} target="_blank" rel="noreferrer" aria-label={link.platform}>
+          {link.platform.toLowerCase().includes('mail') ? <Mail size={18} /> : <ExternalLink size={18} />}
+        </a>
+      ))}
+    </div>
+  )
+}
+
+function HomePage() {
+  const profile = useContent('profile', isSupabaseConfigured, () => portfolioService.getProfile())
+  const projects = useContent('featured-projects', isSupabaseConfigured, () => portfolioService.getProjects(true))
+  const experiences = useContent('experience-preview', isSupabaseConfigured, () => portfolioService.getExperiences())
+  const skills = useContent('skills-preview', isSupabaseConfigured, () => portfolioService.getSkills())
+  const certifications = useContent('certifications-preview', isSupabaseConfigured, () => portfolioService.getCertifications())
+  const achievements = useContent('achievements-preview', isSupabaseConfigured, () => portfolioService.getAchievements())
+
+  const owner = profile.data
+  const headline = owner?.introduction?.trim()
+    ? owner.introduction
+    : 'Building technology solutions, connecting people and turning ideas into practical digital experiences.'
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    void portfolioService.recordVisit('/')
+  }, [])
+
+  return (
+    <>
+      <section className="hero-section">
+        <motion.div className="hero-copy" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
+          <p className="availability"><span /> {owner?.availability_status || 'Available for opportunities'}</p>
+          <p className="eyebrow">Hello, I&apos;m Clinton</p>
+          <h1>{headline}</h1>
+          <p className="hero-introduction">
+            {owner?.biography || 'Computer Science graduate specializing in ICT support, networking and software development, with experience in digital training and AI data management.'}
+          </p>
+          <div className="hero-actions">
+            <Link className="button button-primary" to="/projects">View projects <ArrowRight size={17} /></Link>
+            <ResumeButton />
+          </div>
+          <SocialLinks />
+        </motion.div>
+        <motion.div className="profile-visual" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.08 }}>
+          <div className="profile-grid" aria-hidden="true" />
+          <div className="profile-card">
+            {owner?.profile_image_url
+              ? <img className="portrait-image" src={owner.profile_image_url} alt={owner.full_name} loading="eager" />
+              : <div className="portrait" aria-label="Clinton Ochieng profile placeholder"><span>CO</span></div>}
+            <div className="profile-meta"><MapPin size={15} /><span>{owner?.location || 'Ziwa, Kenya'}</span></div>
+          </div>
+        </motion.div>
+      </section>
+
+      <section className="capabilities">
+        {[
+          ['01', 'ICT & Networking', 'Support, infrastructure and practical troubleshooting'],
+          ['02', 'Software Development', 'Modern, usable systems built for real workflows'],
+          ['03', 'AI & Data', 'Annotation, evaluation and accurate data management'],
+          ['04', 'Digital Training', 'Clear technology guidance and community learning'],
+        ].map(([number, title, description]) => (
+          <article key={title}><span>{number}</span><h2>{title}</h2><p>{description}</p></article>
+        ))}
+      </section>
+
+      <section className="public-section">
+        <div className="section-heading"><div><p className="eyebrow">Featured work</p><h2>Projects</h2></div><Link to="/projects">View all <ArrowRight size={16} /></Link></div>
+        {!isSupabaseConfigured ? <EmptyContent message="Projects will appear here after Supabase is configured." /> : projects.isLoading ? <LoadingRows /> : projects.data?.length ? (
+          <div className="project-grid">{projects.data.slice(0, 3).map((project) => <ProjectCard key={project.id} project={project} />)}</div>
+        ) : <EmptyContent message="No featured projects published yet." />}
+      </section>
+
+      <section className="public-section split-section">
+        <div>
+          <p className="eyebrow">Experience</p><h2>Professional highlights</h2>
+          {!isSupabaseConfigured ? <EmptyContent message="Published experience will appear here." /> : experiences.isLoading ? <LoadingRows compact /> : experiences.data?.length ? (
+            <div className="timeline">{experiences.data.slice(0, 3).map((experience) => <ExperienceItem key={experience.id} experience={experience} />)}</div>
+          ) : <EmptyContent message="No experience published yet." />}
+        </div>
+        <div>
+          <p className="eyebrow">Skills</p><h2>Core strengths</h2>
+          {!isSupabaseConfigured ? <EmptyContent message="Published skills will appear here." /> : skills.isLoading ? <LoadingRows compact /> : skills.data?.skills.length ? (
+            <div className="skill-cloud">{skills.data.skills.slice(0, 12).map((skill) => <span key={skill.id}>{skill.name}</span>)}</div>
+          ) : <EmptyContent message="No skills published yet." />}
+        </div>
+      </section>
+
+      {(certifications.data?.length || achievements.data?.length) && (
+        <section className="public-section">
+          <p className="eyebrow">Recognition</p><h2>Credentials and achievements</h2>
+          <div className="credential-grid">
+            {certifications.data?.slice(0, 3).map((item) => (
+              <article key={item.id}><AwardMark /><h3>{item.title}</h3><p>{item.issuing_organization}</p></article>
+            ))}
+            {achievements.data?.slice(0, 3).map((item) => (
+              <article key={item.id}><AwardMark /><h3>{item.title}</h3><p>{item.organization}</p></article>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+function AwardMark() {
+  return <span className="award-mark">C</span>
+}
+
+function ProjectCard({ project }: { project: { id: string; slug: string; title: string; short_description: string | null; category: string | null; main_image_url: string | null; technologies: string[] } }) {
+  return (
+    <article className="project-card">
+      {project.main_image_url
+        ? <img src={project.main_image_url} alt="" loading="lazy" />
+        : <div className="project-image-placeholder"><CodeMark /></div>}
+      <div className="project-card-body">
+        {project.category && <p className="project-category">{project.category}</p>}
+        <h3>{project.title}</h3>
+        <p>{project.short_description}</p>
+        <div className="technology-list">{project.technologies.slice(0, 4).map((technology) => <span key={technology}>{technology}</span>)}</div>
+        <Link className="text-link" to={`/projects/${project.slug}`}>View details <ArrowRight size={15} /></Link>
+      </div>
+    </article>
+  )
+}
+
+function CodeMark() {
+  return <span>&lt;/&gt;</span>
+}
+
+function ExperienceItem({ experience }: { experience: { id: string; organization: string; position: string; location: string | null; start_date: string | null; end_date: string | null; is_current: boolean } }) {
+  return (
+    <article className="timeline-item">
+      <span className="timeline-dot" />
+      <p className="timeline-date"><CalendarDays size={14} /> {formatDate(experience.start_date)} - {experience.is_current ? 'Present' : formatDate(experience.end_date)}</p>
+      <h3>{experience.position}</h3>
+      <p>{experience.organization}{experience.location ? ` · ${experience.location}` : ''}</p>
+    </article>
+  )
+}
+
+function ProjectsPage() {
+  const projects = useContent('projects', isSupabaseConfigured, () => portfolioService.getProjects())
+  return (
+    <div className="inner-page">
+      <p className="eyebrow">Projects</p><h1>Selected work and technical solutions.</h1>
+      {!isSupabaseConfigured ? <EmptyContent message="Projects will appear here after Supabase is configured." /> : projects.isLoading ? <LoadingRows /> : projects.data?.length ? (
+        <div className="project-grid">{projects.data.map((project) => <ProjectCard key={project.id} project={project} />)}</div>
+      ) : <EmptyContent message="No published projects yet." />}
+    </div>
+  )
+}
+
+function ProjectDetailPage() {
+  const { slug } = useParams()
+  const detail = useContent(`project-${slug}`, Boolean(isSupabaseConfigured && slug), () => portfolioService.getProjectBySlug(slug!))
+  if (detail.isLoading) return <div className="inner-page"><LoadingRows /></div>
+  if (!detail.data) return (
+    <div className="inner-page"><p className="eyebrow">Projects</p><h1>Project not found</h1><Link className="text-link" to="/projects"><ArrowLeft size={15} /> Back to projects</Link></div>
+  )
+  const { project, images } = detail.data
+  return (
+    <article className="inner-page project-detail">
+      <Link className="text-link" to="/projects"><ArrowLeft size={15} /> All projects</Link>
+      <p className="eyebrow">{project.category || 'Project'}</p>
+      <h1>{project.title}</h1>
+      {project.main_image_url && <img className="project-detail-image" src={project.main_image_url} alt={project.title} />}
+      <p className="project-long-description">{project.full_description || project.short_description}</p>
+      <div className="technology-list">{project.technologies.map((technology) => <span key={technology}>{technology}</span>)}</div>
+      <div className="hero-actions">
+        {project.live_url && <a className="button button-primary" href={project.live_url} target="_blank" rel="noreferrer">Live project <ExternalLink size={16} /></a>}
+        {project.github_url && <a className="button button-secondary" href={project.github_url} target="_blank" rel="noreferrer">GitHub <CodeXml size={16} /></a>}
+      </div>
+      {images.length > 0 && <div className="project-gallery">{images.map((image) => <img key={image.id} src={image.image_url} alt={image.alt_text || project.title} loading="lazy" />)}</div>}
+    </article>
+  )
+}
+
+function ExperiencePage() {
+  const experiences = useContent('experiences', isSupabaseConfigured, () => portfolioService.getExperiences())
+  return (
+    <div className="inner-page">
+      <p className="eyebrow">Experience</p><h1>Professional and community experience.</h1>
+      {!isSupabaseConfigured ? <EmptyContent message="Published experience will appear here." /> : experiences.isLoading ? <LoadingRows /> : experiences.data?.length ? (
+        <div className="timeline timeline-page">{experiences.data.map((experience) => (
+          <article className="timeline-item" key={experience.id}>
+            <span className="timeline-dot" />
+            <p className="timeline-date"><CalendarDays size={14} /> {formatDate(experience.start_date)} - {experience.is_current ? 'Present' : formatDate(experience.end_date)}</p>
+            <h3>{experience.position}</h3>
+            <p>{experience.organization}{experience.location ? ` · ${experience.location}` : ''}</p>
+            {experience.responsibilities.length > 0 && <ul>{experience.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>}
+            {experience.achievements.length > 0 && <ul className="achievement-list">{experience.achievements.map((item) => <li key={item}>{item}</li>)}</ul>}
+          </article>
+        ))}</div>
+      ) : <EmptyContent message="No published experience yet." />}
+    </div>
+  )
+}
+
+function SkillsPage() {
+  const skills = useContent('skills', isSupabaseConfigured, () => portfolioService.getSkills())
+  return (
+    <div className="inner-page">
+      <p className="eyebrow">Skills</p><h1>A versatile technical toolkit.</h1>
+      {!isSupabaseConfigured ? <EmptyContent message="Published skills will appear here." /> : skills.isLoading ? <LoadingRows /> : skills.data?.categories.length ? (
+        <div className="skills-grid">{skills.data.categories.map((category) => (
+          <article key={category.id}>
+            <h2>{category.name}</h2>
+            <div>{skills.data?.skills.filter((skill) => skill.category_id === category.id).map((skill) => (
+              <div className="skill-row" key={skill.id}><h3>{skill.name}</h3>{skill.description && <p>{skill.description}</p>}</div>
+            ))}</div>
+          </article>
+        ))}</div>
+      ) : skills.data?.skills.length ? (
+        <div className="skill-cloud">{skills.data.skills.map((skill) => <span key={skill.id}>{skill.name}</span>)}</div>
+      ) : <EmptyContent message="No published skills yet." />}
+    </div>
+  )
+}
+
+function AboutPage() {
+  const profile = useContent('profile-about', isSupabaseConfigured, () => portfolioService.getProfile())
+  const education = useContent('education-about', isSupabaseConfigured, () => portfolioService.getEducation())
+  return (
+    <div className="inner-page">
+      <p className="eyebrow">About</p>
+      <h1>Technology with purpose and practical impact.</h1>
+      {!isSupabaseConfigured ? (
+        <div className="about-grid">
+          <EmptyContent message="Published biography and education will appear here after Supabase is configured." />
+        </div>
+      ) : (
+        <div className="about-grid">
+          <article>
+            <h2>{profile.data?.professional_title || 'Professional profile'}</h2>
+            <p>{profile.data?.biography || 'The published professional biography will appear here.'}</p>
+            <ResumeButton className="button button-primary" />
+          </article>
+          <aside>
+            <p className="eyebrow">Education</p>
+            {education.isLoading ? <LoadingRows compact /> : education.data?.length ? education.data.map((item) => (
+              <article className="education-card" key={item.id}>
+                <h3>{item.qualification}</h3><p>{item.institution}</p>
+                {item.field_of_study && <p>{item.field_of_study}</p>}
+                <p className="timeline-date">{formatDate(item.start_date)} - {item.is_current ? 'Present' : formatDate(item.end_date)}</p>
+              </article>
+            )) : <EmptyContent message="No published education yet." />}
+          </aside>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CertificationsPage() {
+  const certifications = useContent('certifications', isSupabaseConfigured, () => portfolioService.getCertifications())
+  const achievements = useContent('achievements', isSupabaseConfigured, () => portfolioService.getAchievements())
+  return (
+    <div className="inner-page">
+      <p className="eyebrow">Credentials</p><h1>Certifications and achievements.</h1>
+      {!isSupabaseConfigured ? <EmptyContent message="Published credentials will appear here." /> : (
+        <>
+          {certifications.isLoading ? <LoadingRows /> : certifications.data?.length ? (
+            <div className="credential-grid">{certifications.data.map((item) => (
+              <article key={item.id}>
+                <AwardMark /><h3>{item.title}</h3><p>{item.issuing_organization}</p>
+                {item.issue_date && <p className="timeline-date">{formatDate(item.issue_date)}</p>}
+                {item.credential_url && <a className="text-link" href={item.credential_url} target="_blank" rel="noreferrer">Verify credential <ExternalLink size={14} /></a>}
+                {item.file_url && <a className="text-link" href={item.file_url} target="_blank" rel="noreferrer">Preview <ExternalLink size={14} /></a>}
+              </article>
+            ))}</div>
+          ) : <EmptyContent message="No published certifications yet." />}
+          {achievements.data && achievements.data.length > 0 && (
+            <div className="credentials-achievements"><p className="eyebrow">Achievements</p><div className="credential-grid">{achievements.data.map((item) => (
+              <article key={item.id}><AwardMark /><h3>{item.title}</h3><p>{item.organization}</p>{item.description && <p>{item.description}</p>}</article>
+            ))}</div></div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function ContactPage() {
+  const [formError, setFormError] = useState('')
+  const [success, setSuccess] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [values, setValues] = useState({ full_name: '', email: '', subject: '', message: '' })
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setFormError('')
+    setSuccess(false)
+    const parsed = contactSchema.safeParse(values)
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message || 'Please review the form fields.')
+      return
+    }
+    if (!isSupabaseConfigured) {
+      setFormError('Configure Supabase before sending messages.')
+      return
+    }
+    setSubmitting(true)
+    try {
+      await portfolioService.submitMessage(parsed.data)
+      setSuccess(true)
+      setValues({ full_name: '', email: '', subject: '', message: '' })
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Unable to send the message.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="inner-page contact-page">
+      <div><p className="eyebrow">Contact</p><h1>Let&apos;s build something useful.</h1><p>Send a message about a project, opportunity or technical collaboration.</p></div>
+      <form className="contact-form" onSubmit={submit} noValidate>
+        <div className="form-row">
+          <label>Full name<input value={values.full_name} onChange={(event) => setValues({ ...values, full_name: event.target.value })} autoComplete="name" required /></label>
+          <label>Email address<input type="email" value={values.email} onChange={(event) => setValues({ ...values, email: event.target.value })} autoComplete="email" required /></label>
+        </div>
+        <label>Subject<input value={values.subject} onChange={(event) => setValues({ ...values, subject: event.target.value })} /></label>
+        <label>Message<textarea rows={7} value={values.message} onChange={(event) => setValues({ ...values, message: event.target.value })} required /></label>
+        {formError && <p className="form-error" role="alert">{formError}</p>}
+        {success && <p className="form-success" role="status">Your message has been sent successfully.</p>}
+        <button className="button button-primary" type="submit" disabled={submitting || !isSupabaseConfigured}>{submitting ? 'Sending...' : 'Send message'} <ArrowRight size={16} /></button>
+      </form>
+    </div>
+  )
+}
+
+export function PublicPage() {
+  const { pathname } = useLocation()
+  if (pathname === '/') return <HomePage />
+  if (pathname === '/about') return <AboutPage />
+  if (pathname === '/projects') return <ProjectsPage />
+  if (pathname === '/experience') return <ExperiencePage />
+  if (pathname === '/skills') return <SkillsPage />
+  if (pathname === '/certifications') return <CertificationsPage />
+  if (pathname === '/contact') return <ContactPage />
+  return <ProjectDetailPage />
+}
