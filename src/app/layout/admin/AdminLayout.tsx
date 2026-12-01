@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import {
-  Activity, Award, BriefcaseBusiness, ChevronLeft, FolderKanban, GraduationCap,
-  Home, Image, LayoutDashboard, Link as LinkIcon, LogOut, Menu, MessageSquare, Search,
+  Activity, Award, BarChart3, Bell, BriefcaseBusiness, ChevronLeft, FolderKanban, GraduationCap,
+  History, Home, Image, LayoutDashboard, Link as LinkIcon, LogOut, Menu, MessageSquare, Search,
   Settings, Share2, UserRound,
 } from 'lucide-react'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { useAdminSession } from '../../../lib/auth'
 import { isSupabaseConfigured, supabase } from '../../../lib/supabase'
+import { adminService } from '../../../services/admin'
 
 const items = [
   ['Overview', '/admin', LayoutDashboard],
@@ -25,6 +27,8 @@ const items = [
   ['SEO', '/admin/seo', LinkIcon],
   ['Settings', '/admin/settings', Settings],
   ['Activity', '/admin/activity', Activity],
+  ['Analytics', '/admin/analytics', BarChart3],
+  ['Revisions', '/admin/revisions', History],
 ] as const
 
 export function AdminLayout() {
@@ -35,7 +39,15 @@ export function AdminLayout() {
   const navigate = useNavigate()
   const client = supabase
   const { authorized, loading, session } = useAdminSession()
-  const current = items.find(([ ,to]) => location.pathname === to)?.[0] ?? 'Admin'
+  const notifications = useQuery({
+    queryKey: ['admin-unread-messages'],
+    queryFn: () => adminService.unreadMessageCount(),
+    enabled: isSupabaseConfigured && authorized,
+    refetchInterval: 60_000,
+  })
+  const current = items.find(([ ,to]) => location.pathname === to)?.[0]
+    ?? items.find(([ ,to]) => to !== '/admin' && location.pathname.startsWith(`${to}/`))?.[0]
+    ?? 'Admin'
 
   if (!isSupabaseConfigured || !client) {
     return <Navigate to="/admin/login" replace />
@@ -102,11 +114,16 @@ export function AdminLayout() {
               <Search size={16} />
               <input type="search" placeholder="Search" aria-label="Search dashboard" />
             </label>
+            <Link className="notification-button" to="/admin/messages" aria-label={`${notifications.data ?? 0} unread messages`} title={`${notifications.data ?? 0} unread messages`}>
+              <Bell size={17} />
+              {Boolean(notifications.data) && <span>{notifications.data}</span>}
+            </Link>
             <span className="admin-email">{session?.user.email}</span>
             <button className="signout-button" type="button" onClick={() => void signOut()}><LogOut size={16} /><span>Sign out</span></button>
           </div>
         </header>
         {logoutError && <p className="form-error admin-toast" role="alert">Sign out failed: {logoutError}</p>}
+        {notifications.error && <p className="form-error admin-toast" role="alert">Notifications failed to load: {notifications.error.message}</p>}
         <main className="admin-content"><Outlet /></main>
       </div>
     </div>

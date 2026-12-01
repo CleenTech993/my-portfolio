@@ -2,8 +2,9 @@ import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
-  Archive, Check, Edit3, Eye, FileText, LoaderCircle, Plus, Search, Trash2, Upload, X,
+  Archive, Check, Edit3, Eye, FileText, History, LoaderCircle, Plus, Search, Trash2, Upload, X,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { getPublicStorageUrl, isSupabaseConfigured } from '../../lib/supabase'
 import { adminService, type AdminRecord, type AdminTable, type AdminValue } from '../../services/admin'
 
@@ -604,7 +605,7 @@ function MediaModule({ resumeOnly = false }: { resumeOnly?: boolean }) {
   if (assets.error) return <QueryError error={assets.error} />
   return (
     <section>
-      <div className="page-heading"><div><p className="eyebrow">{resumeOnly ? 'Current CV' : 'Storage'}</p><h1>{resumeOnly ? 'Resume' : 'Media library'}</h1></div><div className="media-upload-controls">{!resumeOnly && <select aria-label="Upload destination bucket" value={bucket} onChange={(event) => setBucket(event.target.value)}><option value="profile-media">Profile media (public)</option><option value="project-media">Project media (public)</option><option value="certificates">Certificates (public)</option><option value="documents">Documents (public)</option><option value="private-uploads">Private uploads</option></select>}<label className="button button-primary upload-button"><Upload size={16} />{uploading ? 'Uploading...' : resumeOnly ? 'Upload CV' : 'Upload file'}<input type="file" accept={resumeOnly ? 'application/pdf' : undefined} onChange={selectFile} disabled={uploading} /></label></div></div>
+      <div className="page-heading"><div><p className="eyebrow">{resumeOnly ? 'Current CV' : 'Storage'}</p><h1>{resumeOnly ? 'Resume' : 'Media library'}</h1></div><div className="media-upload-controls">{resumeOnly && <Link className="button button-secondary" to="/admin/resume/preview"><FileText size={16} /> Generate CV</Link>}{!resumeOnly && <select aria-label="Upload destination bucket" value={bucket} onChange={(event) => setBucket(event.target.value)}><option value="profile-media">Profile media (public)</option><option value="project-media">Project media (public)</option><option value="certificates">Certificates (public)</option><option value="documents">Documents (public)</option><option value="private-uploads">Private uploads</option></select>}<label className="button button-primary upload-button"><Upload size={16} />{uploading ? 'Uploading...' : resumeOnly ? 'Upload CV' : 'Upload file'}<input type="file" accept={resumeOnly ? 'application/pdf' : undefined} onChange={selectFile} disabled={uploading} /></label></div></div>
       <p className="upload-hint">{resumeOnly ? 'PDF only, maximum 20 MB. Unpublished CV files stay private and are copied to the public documents bucket only when published.' : 'Choose a destination. Files in public buckets are publicly readable; keep draft/private files in Private uploads.'}</p>
       {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="cms-notice" role="status">{notice}</p>}
       {assets.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" />Loading files...</div> : assets.data?.length ? (
@@ -667,6 +668,53 @@ function ActivityModule() {
   )
 }
 
+function RevisionModule() {
+  const queryClient = useQueryClient()
+  const revisions = useQuery({ queryKey: ['admin-revisions'], queryFn: () => adminService.list('content_revisions') })
+  const [search, setSearch] = useState('')
+  const [notice, setNotice] = useState('')
+  const restore = useMutation({
+    mutationFn: (revisionId: string) => adminService.restoreRevision(revisionId),
+    onSuccess: async (auditWarning) => {
+      setNotice(auditWarning ? `Revision restored, but activity logging failed: ${auditWarning}` : 'Previous content version restored.')
+      await queryClient.invalidateQueries()
+    },
+  })
+
+  if (!isSupabaseConfigured) return <DatabaseUnavailable />
+  if (revisions.error) return <QueryError error={revisions.error} />
+  const rows = (revisions.data ?? []).filter((row) => {
+    const data = typeof row.revision_data === 'object' && row.revision_data && !Array.isArray(row.revision_data)
+      ? Object.values(row.revision_data).map((value) => displayValue(value as AdminValue)).join(' ')
+      : displayValue(row.revision_data)
+    return `${String(row.table_name)} ${data}`.toLowerCase().includes(search.toLowerCase())
+  })
+
+  return (
+    <section>
+      <div className="page-heading"><div><p className="eyebrow">Content recovery</p><h1>Revision history</h1></div></div>
+      <p className="revision-description">Previous versions are captured automatically before content is edited or deleted. Restoring a version saves the current content as another revision.</p>
+      {notice && <p className="cms-notice" role="status">{notice}</p>}
+      {restore.error && <p className="form-error" role="alert">Restore failed: {errorText(restore.error)}</p>}
+      <div className="cms-toolbar"><label className="cms-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search previous versions" /></label></div>
+      {revisions.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" />Loading revision history...</div> : rows.length ? (
+        <div className="revision-list">{rows.map((row) => {
+          const revisionData = typeof row.revision_data === 'object' && row.revision_data && !Array.isArray(row.revision_data)
+            ? row.revision_data
+            : {}
+          const title = String(revisionData.title ?? revisionData.full_name ?? revisionData.name ?? revisionData.section_key ?? revisionData.organization ?? row.table_name)
+          return (
+            <article key={row.id} className="revision-card">
+              <div><span className="status-badge status-archived">{String(row.table_name)}</span><h2>{title}</h2><p>Saved {new Date(String(row.created_at)).toLocaleString()}</p></div>
+              <button className="button button-secondary" type="button" disabled={restore.isPending} onClick={() => { if (window.confirm(`Restore this previous version of "${title}"?`)) restore.mutate(row.id) }}><History size={15} /> Restore</button>
+            </article>
+          )
+        })}</div>
+      ) : <div className="cms-empty"><History size={25} /><strong>No previous versions</strong><p>Revisions appear when you edit or delete supported content.</p></div>}
+    </section>
+  )
+}
+
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -678,6 +726,7 @@ export function AdminContentPage({ path }: { path: string }) {
   if (path === 'media') return <MediaModule />
   if (path === 'resume') return <MediaModule resumeOnly />
   if (path === 'activity') return <ActivityModule />
+  if (path === 'revisions') return <RevisionModule />
   if (!modules[path]) return <DatabaseUnavailable />
   return <GenericContent moduleKey={path} />
 }

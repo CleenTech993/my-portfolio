@@ -41,10 +41,13 @@ export default function App() {
         <Route path="messages" element={<AdminPage />} />
         <Route path="media" element={<AdminPage />} />
         <Route path="resume" element={<AdminPage />} />
+        <Route path="resume/preview" element={<AdminPage />} />
         <Route path="social-links" element={<AdminPage />} />
         <Route path="seo" element={<AdminPage />} />
         <Route path="settings" element={<AdminPage />} />
         <Route path="activity" element={<AdminPage />} />
+        <Route path="analytics" element={<AdminPage />} />
+        <Route path="revisions" element={<AdminPage />} />
       </Route>
       <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
       <Route path="*" element={<NotFound />} />

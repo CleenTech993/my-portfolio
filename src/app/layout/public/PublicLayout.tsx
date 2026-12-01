@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -19,6 +19,8 @@ const copyrightYear = new Date().getFullYear()
 export function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const lastTrackedPath = useRef<string | null>(null)
+  const referralRecorded = useRef(false)
   const settings = useQuery({
     queryKey: ['site-settings'],
     queryFn: () => portfolioService.getSiteSettings(),
@@ -40,6 +42,31 @@ export function PublicLayout() {
       description.content = settings.data.default_meta_description
     }
   }, [pathname, settings.data?.default_meta_description, settings.data?.default_meta_title, siteName])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || lastTrackedPath.current === pathname) return
+    lastTrackedPath.current = pathname
+
+    let referralSource: string | null = null
+    if (!referralRecorded.current && document.referrer) {
+      try {
+        referralSource = new URL(document.referrer).hostname || null
+      } catch {
+        referralSource = null
+      }
+    }
+    referralRecorded.current = true
+
+    const projectMatch = pathname.match(/^\/projects\/([^/]+)$/)
+    const projectSlug = projectMatch?.[1]
+    const events = [
+      portfolioService.recordEvent('page_view', pathname, projectSlug, referralSource),
+    ]
+    if (projectSlug) events.push(portfolioService.recordEvent('project_view', pathname, projectSlug))
+    void Promise.all(events).catch((error: unknown) => {
+      console.error('Unable to record portfolio analytics event.', error)
+    })
+  }, [pathname])
 
   return (
     <div className="site-shell">

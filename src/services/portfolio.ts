@@ -174,11 +174,30 @@ export const portfolioService = {
   },
 
   async recordVisit(pagePath: string) {
-    if (!supabase) return
-    await supabase.from('visitor_events').insert({
-      event_type: 'page_view',
-      page_path: pagePath,
-      session_key: null,
-    })
+    return this.recordEvent('page_view', pagePath)
   },
+
+  async recordEvent(
+    eventType: 'page_view' | 'project_view' | 'contact_conversion',
+    pagePath: string,
+    projectSlug?: string,
+    referralSource?: string | null,
+  ) {
+    if (!supabase) return
+    const { error } = await supabase.from('visitor_events').insert({
+      event_type: eventType,
+      page_path: pagePath,
+      project_slug: projectSlug ?? null,
+      referral_source: referralSource ?? null,
+      session_key: getAnonymousSessionKey(),
+    })
+    if (error) throw error
+  },
+}
+
+let anonymousSessionKey: string | null = null
+
+function getAnonymousSessionKey() {
+  anonymousSessionKey ??= crypto.randomUUID()
+  return anonymousSessionKey
 }

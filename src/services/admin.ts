@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase'
-import type { JsonValue } from '../types/database'
+import type { AnalyticsSummary, JsonValue } from '../types/database'
 
 export type AdminTable =
   | 'profiles'
@@ -16,6 +16,7 @@ export type AdminTable =
   | 'contact_messages'
   | 'media_assets'
   | 'admin_activity_logs'
+  | 'content_revisions'
   | 'resume_versions'
 
 export type AdminValue = JsonValue
@@ -63,11 +64,28 @@ export const adminService = {
     }
   },
 
+  async analytics(days = 30): Promise<AnalyticsSummary> {
+    const { data, error } = await client().rpc('admin_analytics', { days })
+    if (error) throw error
+    return data as unknown as AnalyticsSummary
+  },
+
+  async unreadMessageCount() {
+    const { count, error } = await client()
+      .from('contact_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_read', false)
+      .eq('is_archived', false)
+    if (error) throw error
+    return count ?? 0
+  },
+
   async list(table: AdminTable): Promise<AdminRecord[]> {
     const { data, error } = await client()
       .from(table)
       .select('*')
       .order('created_at', { ascending: false })
+      .limit(table === 'content_revisions' ? 100 : 500)
     if (error) throw error
     return (data ?? []) as unknown as AdminRecord[]
   },
@@ -87,6 +105,12 @@ export const adminService = {
     const { error } = await client().from(table).delete().eq('id', id)
     if (error) throw error
     return recordAction('deleted', table, id)
+  },
+
+  async restoreRevision(revisionId: string) {
+    const { error } = await client().rpc('restore_content_revision', { revision_id: revisionId })
+    if (error) throw error
+    return recordAction('restored_revision', 'content_revision', revisionId)
   },
 
   async getProfile(): Promise<AdminRecord | null> {

@@ -33,16 +33,21 @@ Admin: `/admin/login` and the dashboard routes under `/admin/*`.
 
 ## Supabase setup
 
-Apply the migrations in order:
+Apply the migrations in order using the Supabase SQL Editor, or link this repository to the Supabase CLI:
 
 ```bash
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 ```
 
-This creates the database tables, triggers, RLS policies and storage buckets. If earlier migrations were already applied, also apply:
+If you use the CLI, initialize its local project configuration before linking if `supabase/config.toml` is not present. This creates the database tables, triggers, RLS policies, storage buckets, analytics functions and revision history. If earlier migrations were already applied, apply the new migration files in order:
 
 - `20261201005_homepage_visibility.sql`
 - `20261201006_publish_resume_rpc.sql`
+- `20261201007_admin_analytics.sql`
+- `20261201008_content_revisions.sql`
+- `20261201009_api_grants.sql`
 
 ### Provision the initial administrator
 
@@ -55,7 +60,9 @@ Anonymous users cannot grant themselves admin access.
 
 ## CMS
 
-The admin CMS includes create/edit/delete workflows, draft publishing, search and pagination for core content; message triage; media and resume uploads; activity logging; and profile, homepage, SEO, social links and site settings management. Unpublished CV files stay in the private storage bucket and are copied to the public documents bucket only when published.
+The admin CMS includes create/edit/delete workflows, draft publishing, search and pagination for core content; message triage; media and resume uploads; activity logging and restoration of previous content revisions; and profile, homepage, SEO, social links and site settings management. Unpublished CV files stay in the private storage bucket and are copied to the public documents bucket only when published.
+
+Analytics record page views, project views and completed contact submissions. The application stores a random in-memory session token and the referring hostname only; it does not collect IP addresses or personal identifiers.
 
 ## Scripts
 

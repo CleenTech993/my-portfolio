@@ -1,9 +1,13 @@
+import { lazy } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, Award, FolderKanban, GraduationCap, MessageSquare, RefreshCw } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { isSupabaseConfigured } from '../../lib/supabase'
 import { adminService } from '../../services/admin'
 import { AdminContentPage } from './AdminContentPage'
+
+const AdminAnalyticsPage = lazy(() => import('./AdminAnalyticsPage').then((module) => ({ default: module.AdminAnalyticsPage })))
+const ResumeGenerator = lazy(() => import('./ResumeGenerator').then((module) => ({ default: module.ResumeGenerator })))
 
 function Dashboard() {
   const overview = useQuery({ queryKey: ['admin-overview'], queryFn: () => adminService.overview() })
@@ -48,6 +52,8 @@ function Dashboard() {
 export function AdminPage() {
   const { pathname } = useLocation()
   if (pathname === '/admin') return <Dashboard />
+  if (pathname === '/admin/analytics') return <AdminAnalyticsPage />
+  if (pathname === '/admin/resume/preview') return <ResumeGenerator />
   const path = pathname.split('/').pop() ?? ''
   return <AdminContentPage path={path} />
 }

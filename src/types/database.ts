@@ -119,15 +119,6 @@ export interface SocialLink {
   display_order: number
 }
 
-export interface ResumeVersion {
-  id: string
-  file_name: string
-  storage_path: string
-  file_size: number | null
-  is_published: boolean
-  is_visible: boolean
-}
-
 export type JsonValue =
   | string
   | number
@@ -154,6 +145,7 @@ export type PortfolioTable =
   | 'media_assets'
   | 'admin_activity_logs'
   | 'visitor_events'
+  | 'content_revisions'
   | 'resume_versions'
 
 export interface SiteSettings {
@@ -216,6 +208,43 @@ export interface AdminActivityLog {
   entity_id: string | null
   metadata: JsonValue
   created_at: string
+}
+
+export interface ContentRevision {
+  id: string
+  table_name: string
+  record_id: string
+  revision_data: JsonValue
+  created_by: string | null
+  created_at: string
+}
+
+export interface AnalyticsDailyRow {
+  date: string
+  page_views: number
+  project_views: number
+  contact_conversions: number
+}
+
+export interface AnalyticsBreakdown {
+  path?: string
+  slug?: string
+  source?: string
+  views?: number
+  visits?: number
+}
+
+export interface AnalyticsSummary {
+  days: number
+  totals: {
+    page_views: number
+    project_views: number
+    contact_conversions: number
+  }
+  daily: AnalyticsDailyRow[]
+  pages: AnalyticsBreakdown[]
+  projects: AnalyticsBreakdown[]
+  referrals: AnalyticsBreakdown[]
 }
 
 export interface VisitorEvent {
@@ -315,6 +344,7 @@ type TableRows = {
   media_assets: MediaAsset
   admin_activity_logs: AdminActivityLog
   visitor_events: VisitorEvent
+  content_revisions: ContentRevision
   resume_versions: ResumeVersion
 }
 
@@ -325,6 +355,8 @@ export type Database = {
     Functions: {
       is_admin: { Args: Record<string, never>; Returns: boolean }
       publish_resume: { Args: { version_id: string; should_publish: boolean }; Returns: undefined }
+      admin_analytics: { Args: { days?: number }; Returns: JsonValue }
+      restore_content_revision: { Args: { revision_id: string }; Returns: undefined }
     }
     Enums: { publish_status: PublishStatus }
     CompositeTypes: Record<string, never>

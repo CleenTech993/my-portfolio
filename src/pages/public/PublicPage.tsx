@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import {
@@ -89,11 +89,6 @@ function HomePage() {
   const headline = heroSection?.title?.trim() || (owner?.introduction?.trim()
     ? owner.introduction
     : 'Building technology solutions, connecting people and turning ideas into practical digital experiences.')
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return
-    void portfolioService.recordVisit('/')
-  }, [])
 
   return (
     <>
@@ -374,6 +369,9 @@ function ContactPage() {
       await portfolioService.submitMessage(parsed.data)
       setSuccess(true)
       setValues({ full_name: '', email: '', subject: '', message: '' })
+      void portfolioService.recordEvent('contact_conversion', '/contact').catch((error: unknown) => {
+        console.error('Unable to record contact conversion analytics.', error)
+      })
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Unable to send the message.')
     } finally {
