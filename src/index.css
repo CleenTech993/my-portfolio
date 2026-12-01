@@ -55,7 +55,7 @@ a { color: inherit; text-decoration: none; }
 .hero-copy > .eyebrow { color: #9aa8bd; font-size: 15px; font-weight: 500; letter-spacing: .02em; text-transform: none; margin-bottom: 9px; }
 .hero-copy h1 { max-width: 700px; margin: 0; font-size: clamp(52px,6.2vw,78px); font-weight: 760; line-height: .99; letter-spacing: -.065em; text-wrap: balance; }
 .hero-role { max-width: 620px; margin: 15px 0 0; color: transparent; background: linear-gradient(95deg,#55c9f5 4%,#7ba5ff 53%,#d982f6 100%); background-clip: text; -webkit-background-clip: text; font-size: clamp(21px,2.35vw,30px); font-weight: 700; line-height: 1.25; letter-spacing: -.035em; }
-.hero-introduction { max-width: 590px; color: #a5b1c4; line-height: 1.75; font-size: 15px; margin: 19px 0 21px; }
+.hero-introduction { display: -webkit-box; max-width: 590px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: #a5b1c4; line-height: 1.75; font-size: 15px; margin: 19px 0 21px; }
 .hero-skill-tags { display: flex; flex-wrap: wrap; gap: 8px; max-width: 620px; margin: 0 0 26px; }
 .hero-skill-tags span { border: 1px solid rgba(148,163,184,.16); border-radius: 999px; padding: 7px 11px; color: #d3dcee; background: rgba(30,41,59,.48); font-size: 11px; font-weight: 600; }
 .hero-skill-tags span:nth-child(4n+1) { border-color: rgba(56,189,248,.25); background: rgba(14,116,144,.15); }

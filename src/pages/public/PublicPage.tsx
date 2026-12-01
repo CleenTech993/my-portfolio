@@ -42,6 +42,16 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
 }
 
+function compactHeroCopy(value: string) {
+  const text = value.trim().replace(/\s+/g, ' ')
+  const withoutGreeting = text.replace(/^hello,\s*i(?:'|’)m\s+[^,.]+,\s*/i, '')
+  const firstSentence = withoutGreeting.match(/^.{1,190}?[.!?](?=\s|$)/)?.[0]
+  if (firstSentence) return firstSentence
+  if (withoutGreeting.length <= 190) return withoutGreeting
+  const excerpt = withoutGreeting.slice(0, 190)
+  return `${excerpt.slice(0, excerpt.lastIndexOf(' '))}…`
+}
+
 function ResumeButton({ className = 'button button-secondary' }: { className?: string }) {
   const resume = useContent('resume', isSupabaseConfigured, () => portfolioService.getResume())
   if (!resume.data) {
@@ -90,11 +100,11 @@ function HomePage() {
   const headline = configuredHeadline && configuredHeadline.length <= 56
     ? configuredHeadline
     : owner?.full_name || 'Clinton Ochieng'
-  const introduction = heroSection?.subtitle?.trim()
+  const introduction = compactHeroCopy(heroSection?.subtitle?.trim()
     || owner?.introduction?.trim()
     || owner?.biography?.trim()
     || (configuredHeadline && configuredHeadline.length > 56 ? configuredHeadline : '')
-    || 'I create practical digital solutions and help people use technology with confidence.'
+    || 'I create practical digital solutions and help people use technology with confidence.')
   const specialties = skills.data?.skills.slice(0, 5).map((skill) => skill.name)
   const heroTags = specialties?.length
     ? specialties
