@@ -265,6 +265,18 @@ export const adminService = {
       if ((galleryReferences.count ?? 0) > 0 || (mainImageReferences.count ?? 0) > 0) {
         throw new Error('This image is in use by a project. Remove its project references before deleting the media asset.')
       }
+    } else if (bucket === 'profile-media') {
+      const imageUrl = client().storage.from(bucket).getPublicUrl(path).data.publicUrl
+      const [profileReferences, logoReferences, socialPreviewReferences] = await Promise.all([
+        client().from('profiles').select('id', { count: 'exact', head: true }).eq('profile_image_url', imageUrl),
+        client().from('site_settings').select('id', { count: 'exact', head: true }).eq('website_logo_url', imageUrl),
+        client().from('site_settings').select('id', { count: 'exact', head: true }).eq('default_og_image_url', imageUrl),
+      ])
+      const referenceError = profileReferences.error ?? logoReferences.error ?? socialPreviewReferences.error
+      if (referenceError) throw referenceError
+      if ((profileReferences.count ?? 0) > 0 || (logoReferences.count ?? 0) > 0 || (socialPreviewReferences.count ?? 0) > 0) {
+        throw new Error('This image is in use by the profile or site settings. Remove those references before deleting the media asset.')
+      }
     }
 
     const storageResult = await client().storage.from(bucket).remove([path])

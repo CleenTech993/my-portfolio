@@ -9,13 +9,15 @@ import { compressImage } from '../../lib/compressImage'
 import { getPublicStorageUrl, isSupabaseConfigured } from '../../lib/supabase'
 import { adminService, type AdminRecord, type AdminTable, type AdminValue } from '../../services/admin'
 
-type FieldKind = 'text' | 'textarea' | 'url' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select'
+type FieldKind = 'text' | 'textarea' | 'url' | 'image' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select'
+type ImageBucket = 'profile-media' | 'project-media'
 type FieldDefinition = {
   key: string
   label: string
   kind?: FieldKind
   required?: boolean
   options?: { label: string; value: string }[]
+  imageBucket?: ImageBucket
 }
 type ModuleDefinition = { title: string; table: AdminTable; fields: FieldDefinition[] }
 
@@ -31,7 +33,7 @@ const modules: Record<string, ModuleDefinition> = {
       { key: 'short_description', label: 'Short description', kind: 'textarea' },
       { key: 'full_description', label: 'Full description', kind: 'textarea' },
       { key: 'category', label: 'Category' },
-      { key: 'main_image_url', label: 'Main image URL', kind: 'url' },
+      { key: 'main_image_url', label: 'Main project photo', kind: 'image', imageBucket: 'project-media' },
       { key: 'technologies', label: 'Technologies (one per line)', kind: 'list' },
       { key: 'github_url', label: 'GitHub URL', kind: 'url' },
       { key: 'live_url', label: 'Live URL', kind: 'url' },
@@ -126,21 +128,21 @@ const modules: Record<string, ModuleDefinition> = {
   settings: {
     title: 'Site settings', table: 'site_settings', fields: [
       { key: 'website_name', label: 'Website name', required: true },
-      { key: 'website_logo_url', label: 'Logo URL', kind: 'url' },
+      { key: 'website_logo_url', label: 'Website logo', kind: 'image', imageBucket: 'profile-media' },
       { key: 'primary_color', label: 'Primary color' },
       { key: 'contact_email', label: 'Contact email' },
       { key: 'footer_content', label: 'Footer content', kind: 'textarea' },
       { key: 'copyright_text', label: 'Copyright text' },
       { key: 'default_meta_title', label: 'Default SEO title' },
       { key: 'default_meta_description', label: 'Default SEO description', kind: 'textarea' },
-      { key: 'default_og_image_url', label: 'Default social preview image URL', kind: 'url' },
+      { key: 'default_og_image_url', label: 'Default social preview image', kind: 'image', imageBucket: 'profile-media' },
     ],
   },
   seo: {
     title: 'SEO defaults', table: 'site_settings', fields: [
       { key: 'default_meta_title', label: 'Website title' },
       { key: 'default_meta_description', label: 'Meta description', kind: 'textarea' },
-      { key: 'default_og_image_url', label: 'Social preview image URL', kind: 'url' },
+      { key: 'default_og_image_url', label: 'Social preview image', kind: 'image', imageBucket: 'profile-media' },
     ],
   },
 }
@@ -200,6 +202,78 @@ function UploadProgressNotice({ progress }: { progress: UploadProgress }) {
       {progress.phase === 'processing'
         ? <LoaderCircle className="spin" size={16} />
         : <div className="upload-progress-track" role="progressbar" aria-label="File upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}><span style={{ width: `${progress.percent}%` }} /></div>}
+    </div>
+  )
+}
+
+function ImageUploadField({
+  label, bucket, value, onChange,
+}: {
+  label: string
+  bucket: ImageBucket
+  value: string
+  onChange: (url: string) => void
+}) {
+  const queryClient = useQueryClient()
+  const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState<UploadProgress | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const uploadPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const maxSize = bucket === 'profile-media' ? 5 : 10
+    const validation = uploadValidation(file, ['image/jpeg', 'image/png', 'image/webp', 'image/avif'], maxSize * 1024 * 1024)
+    if (validation) {
+      setError(validation)
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setUploading(true)
+    setProgress({ phase: 'processing' })
+    let uploadedPath = ''
+    try {
+      const optimized = await compressImage(file)
+      setProgress({ phase: 'uploading', percent: 0 })
+      uploadedPath = await adminService.upload(bucket, optimized, (percent) => {
+        setProgress({ phase: 'uploading', percent })
+      })
+      const imageUrl = getPublicStorageUrl(bucket, uploadedPath)
+      if (!imageUrl) throw new Error('Supabase is not configured for photo uploads.')
+      const auditWarning = await adminService.registerAsset(optimized, bucket, uploadedPath)
+      onChange(imageUrl)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-assets', 'media_assets'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-activity'] }),
+      ])
+      const compressionNote = optimized.size < file.size ? ` Optimized from ${formatSize(file.size)} to ${formatSize(optimized.size)}.` : ''
+      setNotice(auditWarning ? `Photo uploaded.${compressionNote} Activity logging failed: ${auditWarning}` : `Photo uploaded.${compressionNote}`)
+    } catch (reason) {
+      const storageNote = uploadedPath ? ' The uploaded file may remain in storage.' : ''
+      setError(`${errorText(reason)}${storageNote}`)
+    } finally {
+      setProgress(null)
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div className="image-upload-control">
+      {value
+        ? <img className="image-upload-preview" src={value} alt={`Current ${label.toLowerCase()}`} />
+        : <div className="image-upload-empty"><ImagePlus size={19} /><span>No photo selected</span></div>}
+      <div className="image-upload-actions">
+        <label className="button button-secondary upload-button image-upload-button"><Upload size={15} />{uploading ? 'Uploading...' : 'Choose photo'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => void uploadPhoto(event)} disabled={uploading} /></label>
+        {value && <button className="button button-secondary" type="button" onClick={() => { onChange(''); setNotice('Photo removed from this record. The file remains in the media library.') }} disabled={uploading}>Remove photo</button>}
+      </div>
+      <p className="upload-hint">JPEG, PNG, WebP or AVIF. Maximum {bucket === 'profile-media' ? '5' : '10'} MB.</p>
+      {progress && <UploadProgressNotice progress={progress} />}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="cms-notice" role="status">{notice}</p>}
     </div>
   )
 }
@@ -435,6 +509,17 @@ function ContentForm({
                 <span>{field.label}</span>
               </label>
             )
+            if (kind === 'image' && field.imageBucket) return (
+              <div className="cms-field" key={field.key}>
+                <span>{field.label}{field.required && <b> *</b>}</span>
+                <ImageUploadField
+                  label={field.label}
+                  bucket={field.imageBucket}
+                  value={String(value)}
+                  onChange={(url) => setValues((current) => ({ ...current, [field.key]: url }))}
+                />
+              </div>
+            )
             const common = {
               id: field.key,
               required: field.required,
@@ -618,7 +703,7 @@ function ProfileModule() {
       { key: 'professional_title', label: 'Professional title', required: true },
       { key: 'biography', label: 'Biography', kind: 'textarea' },
       { key: 'introduction', label: 'Professional introduction', kind: 'textarea' },
-      { key: 'profile_image_url', label: 'Profile image URL', kind: 'url' },
+      { key: 'profile_image_url', label: 'Profile photo', kind: 'image', imageBucket: 'profile-media' },
       { key: 'location', label: 'Location' },
       { key: 'email', label: 'Public email' },
       { key: 'phone', label: 'Phone' },
