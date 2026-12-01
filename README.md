@@ -1,1 +1,78 @@
-‣汃湩潴⁮潐瑲潦楬൯ഊ䄊瀠潲畤瑣潩⵮牯敩瑮摥瀠牥潳慮⁬潰瑲潦楬⁯湡⁤䵃⁓潦湵慤楴湯映牯䌠楬瑮湯传档敩杮‬畢汩⁴楷桴删慥瑣‬祔数捓楲瑰‬楖整‬慔汩楷摮䌠卓愠摮匠灵扡獡⹥਍਍⌣删煥極敲敭瑮൳ഊⴊ丠摯⹥獪㈠‰牯渠睥牥਍‭灮⁭〱漠⁲敮敷൲ⴊ䄠匠灵扡獡⁥牰橯捥൴ഊ⌊‣潌慣⁬敳畴൰ഊ怊恠慢桳਍灮⁭湩瑳污൬挊灯⁹攮癮攮慸灭敬⸠湥൶渊浰爠湵搠癥਍恠ൠഊ匊瑥琠敨敳瘠牡慩汢獥椠⁮⹠湥恶ഺഊ怊恠整瑸਍䥖䕔卟偕䉁十彅剕㵌瑨灴㩳⼯潹牵瀭潲敪瑣献灵扡獡⹥潣਍䥖䕔卟偕䉁十彅乁乏䭟奅礽畯⵲異汢獩慨汢ⵥ牯愭潮⵮敫൹怊恠਍਍敒瑳牡⁴楖整愠瑦牥攠癮物湯敭瑮挠慨杮獥‮敎敶⁲潣浭瑩怠攮癮⁠牯愠摤愠匠灵扡獡⁥敳癲捩ⵥ潲敬欠祥琠⁯牦湯整摮挠摯⹥਍਍⌣删畯整൳ഊ倊扵楬㩣怠怯‬⽠扡畯恴‬⽠牰橯捥獴Ⱡ怠瀯潲敪瑣⽳猺畬恧‬⽠硥数楲湥散Ⱡ怠猯楫汬恳‬⽠散瑲晩捩瑡潩獮Ⱡ愠摮怠振湯慴瑣⹠਍਍摁業㩮怠愯浤湩氯杯湩⁠湡⁤桴⁥慤桳潢牡⁤潲瑵獥甠摮牥怠愯浤湩⨯⹠਍਍⌣匠灵扡獡⁥敳畴൰ഊ䄊灰祬琠敨洠杩慲楴湯⁳湩映汩湥浡⁥牯敤㩲਍਍恠扠獡൨猊灵扡獡⁥扤瀠獵൨怊恠਍਍桔⁥業牧瑡潩獮挠敲瑡⁥污⁬敲畱物摥琠扡敬ⱳ甠摰瑡摥愭⁴牴杩敧獲‬異汢獩⵨瑳瑡獵椠摮硥獥‬䱒⁓潰楬楣獥愠摮猠潴慲敧戠捵敫獴മ䤊⁦潹⁵污敲摡⁹灡汰敩⁤桴⁥慥汲敩⁲業牧瑡潩獮‬灡汰⁹桴⁥敮⁷潨敭慰敧瘠獩扩汩瑩⁹湡⁤牴湡慳瑣潩慮⁬敲畳敭瀭扵楬桳湩⁧業牧瑡潩獮愠⁳敷汬ഺഊⴊ怠〲㘲㈱㄰〰張潨敭慰敧癟獩扩汩瑩⹹煳恬਍‭㉠㈰ㄶ〲〱㘰灟扵楬桳牟獥浵彥灲⹣煳恬਍਍桔⁥摡業⁮䵃⁓湩汣摵獥挠敲瑡⽥摥瑩搯汥瑥⁥潷歲汦睯ⱳ搠慲瑦瀠扵楬桳湩Ⱨ猠慥捲⁨湡⁤慰楧慮楴湯映牯挠牯⁥潣瑮湥㭴洠獥慳敧琠楲条㭥洠摥慩爯獥浵⁥灵潬摡㭳愠瑣癩瑩⁹潬杧湩㭧愠摮猠瑩⁥牰景汩⽥敳瑴湩獧洠湡条浥湥⹴਍਍⌣‣湉瑩慩⁬摡業楮瑳慲潴⁲牰癯獩潩楮杮਍਍⸱䌠敲瑡⁥湯⁥獵牥椠⁮畓慰慢敳䐠獡扨慯摲甠摮牥䄠瑵敨瑮捩瑡潩⁮‾獕牥⹳਍⸲䌠灯⁹桴瑡甠敳❲⁳啕䑉മ㌊‮灏湥怠畳慰慢敳猯敥⹤煳恬‬敲汰捡⁥桴⁥汰捡桥汯敤⁲啕䑉愠摮爠湵琠敨猠慴整敭瑮椠⁮桴⁥兓⁌摅瑩牯甠楳杮愠⁮兓⁌潲敬愠汬睯摥琠⁯潭楤祦怠異汢捩愮灰慟浤湩恳മ㐊‮楓湧椠⁮瑡怠愯浤湩氯杯湩⁠獵湩⁧桴⁥慳敭甠敳⹲਍਍湁湯浹畯⁳獵牥⁳慣湮瑯愠摤琠敨獭汥敶⁳潴怠灡彰摡業獮⹠䄠摤瑩潩慮⁬摡業楮瑳慲潴獲洠祡戠⁥牰癯獩潩敮⁤慬整⁲祢愠⁮硥獩楴杮漠湷牥漠⁲慤慴慢敳愠浤湩獩牴瑡牯മഊ⌊‣捓楲瑰൳ഊ怊恠慢桳਍灮⁭畲⁮敤൶渊浰爠湵戠極摬਍灮⁭畲⁮楬瑮਍灮⁭畲⁮牰癥敩൷怊恠਍਍⌣䐠灥潬浹湥൴ഊㄊ‮畐桳琠敨挠浯汰瑥⁥敲潰楳潴祲琠⁯楇䡴扵മ㈊‮浉潰瑲怠汃敥呮捥㥨㌹洯⵹潰瑲潦楬息椠瑮⁯敖捲汥മ㌊‮捁散瑰琠敨搠瑥捥整⁤楖整映慲敭潷歲猠瑥楴杮⹳਍⸴䄠摤怠䥖䕔卟偕䉁十彅剕恌愠摮怠䥖䕔卟偕䉁十彅乁乏䭟奅⁠潴琠敨嘠牥散⁬牰橯捥⁴湥楶潲浮湥⹴਍⸵䐠灥潬⁹牐摯捵楴湯മ㘊‮摁⁤桴⁥敖捲汥瀠潲畤瑣潩⁮剕⁌潴匠灵扡獡⁥畁桴湥楴慣楴湯㸠唠䱒䌠湯楦畧慲楴湯ഺ †‭楓整唠䱒›桠瑴獰⼺礯畯⵲牰橯捥⹴敶捲汥愮灰ൠ †‭敒楤敲瑣唠䱒›桠瑴獰⼺礯畯⵲牰橯捥⹴敶捲汥愮灰愯浤湩⨯怪਍⸷删摥灥潬⁹晡整⁲档湡楧杮攠癮物湯敭瑮瘠牡慩汢獥മഊ吊敨椠据畬敤⁤癠牥散⹬獪湯⁠敳癲獥怠湩敤⹸瑨汭⁠潦⁲敒捡⁴潒瑵牥瀠瑡獨愠摮愠摤⁳慢楳⁣敳畣楲祴栠慥敤獲മ⌊ 洀礀ⴀ瀀漀爀琀昀漀氀椀漀ഀ਀
+# Clinton Portfolio
+
+A production-oriented personal portfolio and CMS for Clinton Ochieng, built with React, TypeScript, Vite, Tailwind CSS and Supabase.
+
+## Requirements
+
+- Node.js 20 or newer
+- npm 10 or newer
+- A Supabase project
+
+## Local setup
+
+```bash
+npm install
+copy .env.example .env
+npm run dev
+```
+
+Set these values in `.env`, then restart Vite:
+
+```text
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
+```
+
+Never commit `.env` or use the Supabase service-role key in frontend code.
+
+## Routes
+
+Public: `/`, `/about`, `/projects`, `/projects/:slug`, `/experience`, `/skills`, `/certifications`, and `/contact`.
+
+Admin: `/admin/login` and the dashboard routes under `/admin/*`.
+
+## Supabase setup
+
+Apply the migrations in order:
+
+```bash
+supabase db push
+```
+
+This creates the database tables, triggers, RLS policies and storage buckets. If earlier migrations were already applied, also apply:
+
+- `20261201005_homepage_visibility.sql`
+- `20261201006_publish_resume_rpc.sql`
+
+### Provision the initial administrator
+
+1. Create a user under Supabase Dashboard > Authentication > Users.
+2. Copy the user's UUID.
+3. Insert that UUID and the `owner` role into `public.app_admins` using the SQL Editor.
+4. Sign in at `/admin/login` with that user.
+
+Anonymous users cannot grant themselves admin access.
+
+## CMS
+
+The admin CMS includes create/edit/delete workflows, draft publishing, search and pagination for core content; message triage; media and resume uploads; activity logging; and profile, homepage, SEO, social links and site settings management. Unpublished CV files stay in the private storage bucket and are copied to the public documents bucket only when published.
+
+## Scripts
+
+```bash
+npm run dev
+npm run build
+npm run lint
+npm run preview
+```
+
+## Deployment
+
+1. Import `CleenTech993/my-portfolio` into Vercel.
+2. Use the Vite framework, `npm run build` command and `dist` output directory.
+3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the Vercel environment for the deployment targets.
+4. Deploy.
+5. In Supabase Authentication > URL Configuration, set the Vercel URL as the Site URL and add `https://your-project.vercel.app/admin/**` as a redirect URL.
+6. Redeploy after changing environment variables.
+
+`vercel.json` configures React Router rewrites and basic security headers.
