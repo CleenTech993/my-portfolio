@@ -9,11 +9,12 @@ import {
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import { GitHubMark, SocialLinks } from '../../app/components/SocialLinks'
+import { ProjectCard } from '../../app/components/ProjectCard'
+import { ProjectCarousel } from '../../app/components/ProjectCarousel'
 import { Typewriter } from '../../app/components/Typewriter'
 import { resolveHeroConfig } from '../../lib/heroConfig'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { portfolioService } from '../../services/portfolio'
-import type { Project } from '../../types/database'
 
 const contactSchema = z.object({
   full_name: z.string().trim().min(2, 'Please enter your name (at least 2 characters).').max(120, 'Name must be 120 characters or fewer.'),
@@ -77,7 +78,7 @@ function ResumeButton({ className = 'button button-secondary', hideWhenUnavailab
 function HomePage() {
   const profile = useContent('profile', isSupabaseConfigured, () => portfolioService.getProfile())
   const homepage = useContent('homepage-sections', isSupabaseConfigured, () => portfolioService.getHomepageSections())
-  const projects = useContent('featured-projects', isSupabaseConfigured, () => portfolioService.getProjects(true))
+  const projects = useContent('featured-projects', isSupabaseConfigured, () => portfolioService.getProjects())
   const experiences = useContent('experience-preview', isSupabaseConfigured, () => portfolioService.getExperiences())
   const skills = useContent('skills-preview', isSupabaseConfigured, () => portfolioService.getSkills())
   const certifications = useContent('certifications-preview', isSupabaseConfigured, () => portfolioService.getCertifications())
@@ -198,9 +199,9 @@ function HomePage() {
           ) : projects.isLoading ? (
             <LoadingRows />
           ) : projects.data?.length ? (
-            <div className="project-grid">{projects.data.slice(0, 3).map((project) => <ProjectCard key={project.id} project={project} />)}</div>
+            <ProjectCarousel projects={projects.data} />
           ) : (
-            <EmptyContent message="No featured projects published yet." />
+            <EmptyContent message="No projects published yet." />
           )}
         </section>
       )}
@@ -295,52 +296,6 @@ function AwardMark({ kind = 'certification' }: { kind?: 'certification' | 'achie
       {kind === 'achievement' ? <Trophy size={16} /> : <Award size={16} />}
     </span>
   )
-}
-
-function ProjectCard({ project }: { project: Pick<Project, 'id' | 'slug' | 'title' | 'short_description' | 'category' | 'main_image_url' | 'technologies' | 'github_url' | 'live_url' | 'is_featured'> }) {
-  const visibleTech = project.technologies.slice(0, 4)
-  const extraTechCount = Math.max(0, project.technologies.length - visibleTech.length)
-
-  return (
-    <article className="project-card">
-      <Link className="project-card-media" to={`/projects/${project.slug}`} aria-label={`View ${project.title} details`}>
-        {project.main_image_url
-          ? <img src={project.main_image_url} alt={`${project.title} project preview`} loading="lazy" />
-          : <div className="project-image-placeholder"><CodeMark /></div>}
-        {project.is_featured && <span className="project-featured-badge">Featured</span>}
-      </Link>
-      <div className="project-card-body">
-        {project.category && <p className="project-category">{project.category}</p>}
-        <h3>
-          <Link className="project-card-title-link" to={`/projects/${project.slug}`}>{project.title}</Link>
-        </h3>
-        <p className="project-card-summary">{project.short_description || 'Practical technical project built for real-world reliability.'}</p>
-        <div className="technology-list">
-          {visibleTech.map((technology) => <span key={technology}>{technology}</span>)}
-          {extraTechCount > 0 && <span className="tech-overflow">+{extraTechCount}</span>}
-        </div>
-        <div className="project-card-footer">
-          <Link className="text-link" to={`/projects/${project.slug}`}>Case study <ArrowRight size={15} /></Link>
-          <div className="project-quick-links">
-            {project.github_url && (
-              <a className="project-icon-link" href={project.github_url} target="_blank" rel="noreferrer" aria-label={`${project.title} source code on GitHub`} title="Source code">
-                <GitHubMark size={15} />
-              </a>
-            )}
-            {project.live_url && (
-              <a className="project-icon-link" href={project.live_url} target="_blank" rel="noreferrer" aria-label={`${project.title} live deployment`} title="Live project">
-                <ExternalLink size={15} />
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-    </article>
-  )
-}
-
-function CodeMark() {
-  return <span>&lt;/&gt;</span>
 }
 
 function ExperienceItem({ experience }: { experience: { id: string; organization: string; position: string; location: string | null; start_date: string | null; end_date: string | null; is_current: boolean } }) {
