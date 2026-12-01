@@ -109,6 +109,10 @@ function HomePage() {
   const heroTags = specialties?.length
     ? specialties
     : ['ICT Support', 'Networking', 'Software Development', 'Digital Training']
+  const showExperience = sectionVisible('experience') && isSupabaseConfigured
+    && (experiences.isLoading || experiences.isError || Boolean(experiences.data?.length))
+  const showSkills = sectionVisible('skills') && isSupabaseConfigured
+    && (skills.isLoading || skills.isError || Boolean(skills.data?.skills.length))
 
   return (
     <>
@@ -150,36 +154,52 @@ function HomePage() {
         </motion.div>
       </section>}
 
-      {sectionVisible('capabilities') && <section className="capabilities">
-        {[
-          ['01', 'ICT & Networking', 'Support, infrastructure and practical troubleshooting'],
-          ['02', 'Software Development', 'Modern, usable systems built for real workflows'],
-          ['03', 'AI & Data', 'Annotation, evaluation and accurate data management'],
-          ['04', 'Digital Training', 'Clear technology guidance and community learning'],
-        ].map(([number, title, description]) => (
-          <article key={title}><span>{number}</span><h2>{title}</h2><p>{description}</p></article>
-        ))}
+      {sectionVisible('capabilities') && <section className="public-section capabilities-section" aria-labelledby="capabilities-title">
+        <div className="capabilities-heading">
+          <div>
+            <p className="eyebrow">What I do</p>
+            <h2 id="capabilities-title">Practical technology, built for people</h2>
+          </div>
+          <p className="section-summary">Reliable support and thoughtful digital solutions for the challenges people and organizations face every day.</p>
+        </div>
+        <div className="capabilities">
+          {[
+            ['01', 'ICT & Networking', 'Support, infrastructure and practical troubleshooting'],
+            ['02', 'Software Development', 'Modern, usable systems built for real workflows'],
+            ['03', 'AI & Data', 'Annotation, evaluation and accurate data management'],
+            ['04', 'Digital Training', 'Clear technology guidance and community learning'],
+          ].map(([number, title, description]) => (
+            <article key={title}><span>{number}</span><h3>{title}</h3><p>{description}</p></article>
+          ))}
+        </div>
       </section>}
 
-      {sectionVisible('featured-projects') && <section className="public-section">
-        <div className="section-heading"><div><p className="eyebrow">Featured work</p><h2>Projects</h2></div><Link to="/projects">View all <ArrowRight size={16} /></Link></div>
-        {!isSupabaseConfigured ? <EmptyContent message="Projects will appear here after Supabase is configured." /> : projects.isLoading ? <LoadingRows /> : projects.data?.length ? (
+      {sectionVisible('featured-projects') && <section className="public-section featured-work-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Selected work</p>
+            <h2>Projects</h2>
+            <p className="section-summary">A selection of practical systems designed to solve real-world problems.</p>
+          </div>
+          <Link to="/projects">View all <ArrowRight size={16} /></Link>
+        </div>
+        {!isSupabaseConfigured ? <EmptyContent message="Projects will appear here after Supabase is configured." /> : projects.isError ? <p className="public-content-error" role="status">Featured projects could not be loaded. Please try again later.</p> : projects.isLoading ? <LoadingRows /> : projects.data?.length ? (
           <div className="project-grid">{projects.data.slice(0, 3).map((project) => <ProjectCard key={project.id} project={project} />)}</div>
         ) : <EmptyContent message="No featured projects published yet." />}
       </section>}
 
-      {(sectionVisible('experience') || sectionVisible('skills')) && <section className="public-section split-section">
-        {sectionVisible('experience') && <div>
+      {(showExperience || showSkills) && <section className="public-section split-section">
+        {showExperience && <div>
           <p className="eyebrow">Experience</p><h2>Professional highlights</h2>
-          {!isSupabaseConfigured ? <EmptyContent message="Published experience will appear here." /> : experiences.isLoading ? <LoadingRows compact /> : experiences.data?.length ? (
-            <div className="timeline">{experiences.data.slice(0, 3).map((experience) => <ExperienceItem key={experience.id} experience={experience} />)}</div>
-          ) : <EmptyContent message="No experience published yet." />}
+          {experiences.isError ? <p className="public-content-error" role="status">Experience could not be loaded. Please try again later.</p> : experiences.isLoading ? <LoadingRows compact /> : (
+            <div className="timeline">{experiences.data?.slice(0, 3).map((experience) => <ExperienceItem key={experience.id} experience={experience} />)}</div>
+          )}
         </div>}
-        {sectionVisible('skills') && <div>
+        {showSkills && <div>
           <p className="eyebrow">Skills</p><h2>Core strengths</h2>
-          {!isSupabaseConfigured ? <EmptyContent message="Published skills will appear here." /> : skills.isLoading ? <LoadingRows compact /> : skills.data?.skills.length ? (
-            <div className="skill-cloud">{skills.data.skills.slice(0, 12).map((skill) => <span key={skill.id}>{skill.name}</span>)}</div>
-          ) : <EmptyContent message="No skills published yet." />}
+          {skills.isError ? <p className="public-content-error" role="status">Skills could not be loaded. Please try again later.</p> : skills.isLoading ? <LoadingRows compact /> : (
+            <div className="skill-cloud">{skills.data?.skills.slice(0, 12).map((skill) => <span key={skill.id}>{skill.name}</span>)}</div>
+          )}
         </div>}
       </section>}
 
@@ -196,6 +216,18 @@ function HomePage() {
           </div>
         </section>
       )}
+
+      <section className="home-cta" aria-labelledby="home-cta-title">
+        <div className="home-cta-copy">
+          <p className="eyebrow">Have a project in mind?</p>
+          <h2 id="home-cta-title">Let&apos;s make your next idea useful.</h2>
+          <p>Tell me what you are working on. We can explore a practical way to bring it to life.</p>
+        </div>
+        <div className="home-cta-actions">
+          <Link className="button button-primary" to="/contact">Start a conversation <ArrowRight size={16} /></Link>
+          <Link className="button button-secondary" to="/projects">Explore projects <ArrowUpRight size={16} /></Link>
+        </div>
+      </section>
     </>
   )
 }
@@ -207,9 +239,11 @@ function AwardMark() {
 function ProjectCard({ project }: { project: { id: string; slug: string; title: string; short_description: string | null; category: string | null; main_image_url: string | null; technologies: string[] } }) {
   return (
     <article className="project-card">
-      {project.main_image_url
-        ? <img src={project.main_image_url} alt="" loading="lazy" />
-        : <div className="project-image-placeholder"><CodeMark /></div>}
+      <div className="project-card-media">
+        {project.main_image_url
+          ? <img src={project.main_image_url} alt={`${project.title} project preview`} loading="lazy" />
+          : <div className="project-image-placeholder"><CodeMark /></div>}
+      </div>
       <div className="project-card-body">
         {project.category && <p className="project-category">{project.category}</p>}
         <h3>{project.title}</h3>
