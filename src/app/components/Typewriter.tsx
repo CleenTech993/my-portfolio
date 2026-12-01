@@ -14,7 +14,7 @@ export interface TypewriterProps {
 interface TypewriterState {
   phraseIndex: number
   charCount: number
-  phase: 'typing' | 'deleting' | 'pausing'
+  phase: 'typing' | 'deleting'
 }
 
 const INITIAL_STATE: TypewriterState = {
@@ -51,33 +51,31 @@ export const Typewriter = memo(function Typewriter({
   cursorClassName = 'typewriter-cursor',
 }: TypewriterProps) {
   const prefersReducedMotion = usePrefersReducedMotion()
+  const phraseSignature = phrases.map((phrase) => phrase.trim()).filter(Boolean).join('\u0000')
   const cleanPhrases = useMemo(
-    () => phrases.map((phrase) => phrase.trim()).filter(Boolean),
-    [phrases],
+    () => (phraseSignature ? phraseSignature.split('\u0000') : []),
+    [phraseSignature],
   )
-  const phraseSignature = cleanPhrases.join('\u0000')
 
   const [state, setState] = useState<TypewriterState>(INITIAL_STATE)
 
-  const shouldAnimate = enabled && !prefersReducedMotion && cleanPhrases.length > 0
+  const shouldAnimate = enabled && cleanPhrases.length > 0
   const safeIndex = cleanPhrases.length > 0 ? state.phraseIndex % cleanPhrases.length : 0
   const currentPhrase = cleanPhrases[safeIndex] ?? fallbackText
   const safeCharCount = Math.min(state.charCount, currentPhrase.length)
+
+  const effectiveTypingMs = prefersReducedMotion ? Math.max(typingSpeedMs, 95) : typingSpeedMs
+  const effectiveDeletingMs = prefersReducedMotion ? Math.max(deletingSpeedMs, 55) : deletingSpeedMs
+  const effectivePauseMs = prefersReducedMotion ? Math.max(pauseDurationMs, 2200) : pauseDurationMs
 
   useEffect(() => {
     if (!shouldAnimate) return
 
     const totalPhrases = cleanPhrases.length
     const activePhrase = cleanPhrases[safeIndex] ?? ''
-    let delay = typingSpeedMs
-
-    if (state.phase === 'typing') {
-      delay = safeCharCount >= activePhrase.length ? pauseDurationMs : typingSpeedMs
-    } else if (state.phase === 'pausing') {
-      delay = pauseDurationMs
-    } else {
-      delay = safeCharCount <= 0 ? Math.max(120, typingSpeedMs) : deletingSpeedMs
-    }
+    const delay = state.phase === 'typing'
+      ? (safeCharCount >= activePhrase.length ? effectivePauseMs : effectiveTypingMs)
+      : (safeCharCount <= 0 ? Math.max(180, effectiveTypingMs) : effectiveDeletingMs)
 
     const timerId = window.setTimeout(() => {
       setState((previous) => {
@@ -89,10 +87,6 @@ export const Typewriter = memo(function Typewriter({
           if (chars < target.length) {
             return { phraseIndex: index, charCount: chars + 1, phase: 'typing' }
           }
-          return { phraseIndex: index, charCount: chars, phase: 'deleting' }
-        }
-
-        if (previous.phase === 'pausing') {
           return { phraseIndex: index, charCount: chars, phase: 'deleting' }
         }
 
@@ -111,14 +105,13 @@ export const Typewriter = memo(function Typewriter({
     return () => window.clearTimeout(timerId)
   }, [
     shouldAnimate,
-    phraseSignature,
     cleanPhrases,
     safeIndex,
     safeCharCount,
     state.phase,
-    typingSpeedMs,
-    deletingSpeedMs,
-    pauseDurationMs,
+    effectiveTypingMs,
+    effectiveDeletingMs,
+    effectivePauseMs,
   ])
 
   if (cleanPhrases.length === 0) {
