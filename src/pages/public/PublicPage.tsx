@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Award, CalendarDays, Check, ChevronLeft, ChevronRight,
   CodeXml, Copy, Cpu, Download, ExternalLink, FolderKanban, GraduationCap, Mail, MapPin,
-  Search, Server, Share2, Sparkles, Trophy, X,
+  Search, Server, Share2, Sparkles, Trophy, X, type LucideIcon,
 } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { z } from 'zod'
@@ -17,6 +17,7 @@ import { getProjectOpenUrl } from '../../lib/projectPreview'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { downloadGeneratedResume } from '../../lib/resumePdf'
 import { portfolioService } from '../../services/portfolio'
+import type { HomepageSection, JsonValue } from '../../types/database'
 
 const contactSchema = z.object({
   full_name: z.string().trim().min(2, 'Please enter your name (at least 2 characters).').max(120, 'Name must be 120 characters or fewer.'),
@@ -51,6 +52,61 @@ function EmptyContent({ message, action }: { message: string; action?: React.Rea
       {action}
     </div>
   )
+}
+
+type Capability = { title: string; description: string; Icon: LucideIcon }
+
+const DEFAULT_CAPABILITIES: Capability[] = [
+  { title: 'ICT & Networking', description: 'Support, infrastructure and practical troubleshooting', Icon: Server },
+  { title: 'Software Development', description: 'Modern, usable systems built for real workflows', Icon: CodeXml },
+  { title: 'AI & Data', description: 'Annotation, evaluation and accurate data management', Icon: Cpu },
+  { title: 'Digital Training', description: 'Clear technology guidance and community learning', Icon: GraduationCap },
+]
+
+const CAPABILITY_ICONS: Record<string, LucideIcon> = {
+  network: Server,
+  development: CodeXml,
+  data: Cpu,
+  training: GraduationCap,
+}
+
+function sectionContentValue(section: HomepageSection | undefined, key: string): JsonValue | undefined {
+  const content = section?.content
+  if (!content || typeof content !== 'object' || Array.isArray(content)) return undefined
+  return content[key]
+}
+
+function sectionContentText(section: HomepageSection | undefined, key: string, fallback: string) {
+  const value = sectionContentValue(section, key)
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback
+}
+
+function sectionHeading(section: HomepageSection | undefined, fallback: string) {
+  return section?.title?.trim() || fallback
+}
+
+function sectionSubtitle(section: HomepageSection | undefined, fallback: string) {
+  return section?.subtitle?.trim() || fallback
+}
+
+function resolveCapabilities(section: HomepageSection | undefined): Capability[] {
+  const configuredItems = sectionContentValue(section, 'items')
+  if (!Array.isArray(configuredItems)) return DEFAULT_CAPABILITIES
+
+  const items = configuredItems.flatMap((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return []
+    const title = item.title
+    const description = item.description
+    if (typeof title !== 'string' || !title.trim() || typeof description !== 'string' || !description.trim()) return []
+    const iconName = typeof item.icon === 'string' ? item.icon : ''
+    return [{
+      title: title.trim(),
+      description: description.trim(),
+      Icon: CAPABILITY_ICONS[iconName] ?? DEFAULT_CAPABILITIES[index % DEFAULT_CAPABILITIES.length].Icon,
+    }]
+  })
+
+  return items.length ? items : DEFAULT_CAPABILITIES
 }
 
 function formatDate(value: string | null) {
@@ -126,7 +182,7 @@ function ResumeButton({ className = 'button button-secondary', hideWhenUnavailab
 function HomePage() {
   const profile = useContent('profile', isSupabaseConfigured, () => portfolioService.getProfile())
   const homepage = useContent('homepage-sections', isSupabaseConfigured, () => portfolioService.getHomepageSections())
-  const projects = useContent('featured-projects', isSupabaseConfigured, () => portfolioService.getProjects())
+  const projects = useContent('featured-projects', isSupabaseConfigured, () => portfolioService.getProjects(true))
   const experiences = useContent('experience-preview', isSupabaseConfigured, () => portfolioService.getExperiences())
   const skills = useContent('skills-preview', isSupabaseConfigured, () => portfolioService.getSkills())
   const certifications = useContent('certifications-preview', isSupabaseConfigured, () => portfolioService.getCertifications())
@@ -134,6 +190,13 @@ function HomePage() {
 
   const owner = profile.data
   const sectionVisible = (key: string) => homepage.data?.find((section) => section.section_key === key)?.is_visible ?? true
+  const sectionByKey = (key: string) => homepage.data?.find((section) => section.section_key === key)
+  const capabilitiesSection = sectionByKey('capabilities')
+  const featuredProjectsSection = sectionByKey('featured-projects')
+  const experienceSection = sectionByKey('experience')
+  const skillsSection = sectionByKey('skills')
+  const recognitionSection = sectionByKey('recognition')
+  const homeCtaSection = sectionByKey('home-cta')
   const heroSection = homepage.data?.find((section) => section.section_key === 'hero')
   const heroConfig = resolveHeroConfig(heroSection, owner)
   const specialties = skills.data?.skills.slice(0, 5).map((skill) => skill.name)
@@ -144,13 +207,7 @@ function HomePage() {
     && (experiences.isLoading || experiences.isError || Boolean(experiences.data?.length))
   const showSkills = sectionVisible('skills') && isSupabaseConfigured
     && (skills.isLoading || skills.isError || Boolean(skills.data?.skills.length))
-
-  const capabilities = [
-    ['01', 'ICT & Networking', 'Support, infrastructure and practical troubleshooting', Server],
-    ['02', 'Software Development', 'Modern, usable systems built for real workflows', CodeXml],
-    ['03', 'AI & Data', 'Annotation, evaluation and accurate data management', Cpu],
-    ['04', 'Digital Training', 'Clear technology guidance and community learning', GraduationCap],
-  ] as const
+  const capabilities = resolveCapabilities(capabilitiesSection)
 
   return (
     <>
@@ -210,16 +267,16 @@ function HomePage() {
         <section className="public-section capabilities-section" aria-labelledby="capabilities-title">
           <div className="capabilities-heading">
             <div>
-              <p className="eyebrow">What I do</p>
-              <h2 id="capabilities-title">Practical technology, built for people</h2>
+              <p className="eyebrow">{sectionContentText(capabilitiesSection, 'eyebrow', 'What I do')}</p>
+              <h2 id="capabilities-title">{sectionHeading(capabilitiesSection, 'Practical technology, built for people')}</h2>
             </div>
-            <p className="section-summary">Reliable support and thoughtful digital solutions for the challenges people and organizations face every day.</p>
+            <p className="section-summary">{sectionSubtitle(capabilitiesSection, 'Reliable support and thoughtful digital solutions for the challenges people and organizations face every day.')}</p>
           </div>
           <div className="capabilities">
-            {capabilities.map(([number, title, description, Icon]) => (
+            {capabilities.map(({ title, description, Icon }, index) => (
               <article key={title}>
                 <div className="capability-top">
-                  <span className="capability-index">{number}</span>
+                  <span className="capability-index">{String(index + 1).padStart(2, '0')}</span>
                   <span className="capability-icon" aria-hidden="true"><Icon size={17} /></span>
                 </div>
                 <h3>{title}</h3>
@@ -235,8 +292,8 @@ function HomePage() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">Selected work</p>
-              <h2>Projects</h2>
-              <p className="section-summary">A selection of practical systems designed to solve real-world problems.</p>
+              <h2>{sectionHeading(featuredProjectsSection, 'Featured projects')}</h2>
+              <p className="section-summary">{sectionSubtitle(featuredProjectsSection, 'A selection of practical systems designed to solve real-world problems.')}</p>
             </div>
             <Link to="/projects">View all <ArrowRight size={16} /></Link>
           </div>
@@ -249,7 +306,7 @@ function HomePage() {
           ) : projects.data?.length ? (
             <ProjectCarousel projects={projects.data} />
           ) : (
-            <EmptyContent message="No projects published yet." />
+            <EmptyContent message="No featured projects published yet." />
           )}
         </section>
       )}
@@ -261,7 +318,7 @@ function HomePage() {
               <div className="split-card-head">
                 <div>
                   <p className="eyebrow">Experience</p>
-                  <h2>Professional highlights</h2>
+                  <h2>{sectionHeading(experienceSection, 'Professional highlights')}</h2>
                 </div>
                 <Link className="inline-section-link" to="/experience">Full timeline <ArrowRight size={14} /></Link>
               </div>
@@ -279,7 +336,7 @@ function HomePage() {
               <div className="split-card-head">
                 <div>
                   <p className="eyebrow">Skills</p>
-                  <h2>Core strengths</h2>
+                  <h2>{sectionHeading(skillsSection, 'Core strengths')}</h2>
                 </div>
                 <Link className="inline-section-link" to="/skills">All skills <ArrowRight size={14} /></Link>
               </div>
@@ -300,7 +357,7 @@ function HomePage() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">Recognition</p>
-              <h2>Credentials and achievements</h2>
+              <h2>{sectionHeading(recognitionSection, 'Credentials and achievements')}</h2>
             </div>
             <Link to="/certifications">View all <ArrowRight size={16} /></Link>
           </div>
@@ -323,17 +380,19 @@ function HomePage() {
         </section>
       ) : null}
 
-      <section className="home-cta" aria-labelledby="home-cta-title">
-        <div className="home-cta-copy">
-          <p className="eyebrow">Have a project in mind?</p>
-          <h2 id="home-cta-title">Let&apos;s make your next idea useful.</h2>
-          <p>Tell me what you are working on. We can explore a practical way to bring it to life.</p>
-        </div>
-        <div className="home-cta-actions">
-          <Link className="button button-primary" to="/contact">Start a conversation <ArrowRight size={16} /></Link>
-          <Link className="button button-secondary" to="/projects">Explore projects <ArrowUpRight size={16} /></Link>
-        </div>
-      </section>
+      {sectionVisible('home-cta') && (
+        <section className="home-cta" aria-labelledby="home-cta-title">
+          <div className="home-cta-copy">
+            <p className="eyebrow">{sectionContentText(homeCtaSection, 'eyebrow', 'Have a project in mind?')}</p>
+            <h2 id="home-cta-title">{sectionHeading(homeCtaSection, "Let's make your next idea useful.")}</h2>
+            <p>{sectionSubtitle(homeCtaSection, 'Tell me what you are working on. We can explore a practical way to bring it to life.')}</p>
+          </div>
+          <div className="home-cta-actions">
+            <Link className="button button-primary" to="/contact">{sectionContentText(homeCtaSection, 'primary_label', 'Start a conversation')} <ArrowRight size={16} /></Link>
+            <Link className="button button-secondary" to="/projects">{sectionContentText(homeCtaSection, 'secondary_label', 'Explore projects')} <ArrowUpRight size={16} /></Link>
+          </div>
+        </section>
+      )}
     </>
   )
 }

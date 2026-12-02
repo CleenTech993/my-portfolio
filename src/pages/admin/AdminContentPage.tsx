@@ -152,10 +152,20 @@ const modules: Record<string, ModuleDefinition> = {
   },
   homepage: {
     title: 'Homepage sections', table: 'homepage_sections', fields: [
-      { key: 'section_key', label: 'Section key', required: true },
+      {
+        key: 'section_key',
+        label: 'Section key',
+        required: true,
+        description: 'Common keys: hero, capabilities, featured-projects, experience, skills, recognition, home-cta.',
+      },
       { key: 'title', label: 'Title' },
       { key: 'subtitle', label: 'Subtitle' },
-      { key: 'content', label: 'Content (JSON)', kind: 'json' },
+      {
+        key: 'content',
+        label: 'Content (JSON)',
+        kind: 'json',
+        description: 'Capabilities use items with title, description and icon (network, development, data, training). The home-cta supports eyebrow, primary_label and secondary_label.',
+      },
       { key: 'is_visible', label: 'Visible on homepage', kind: 'boolean' },
       { key: 'display_order', label: 'Display order', kind: 'number' },
       statusField,
@@ -857,6 +867,7 @@ function ContentForm({
                 ) : (
                   <input {...common} type={kind === 'url' ? 'url' : kind === 'email' ? 'email' : kind === 'date' ? 'date' : kind === 'number' ? 'number' : 'text'} />
                 )}
+                {field.description && <small className="cms-field-help">{field.description}</small>}
               </label>
             )
           })}
