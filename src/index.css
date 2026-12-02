@@ -1189,6 +1189,16 @@ a {
   background: linear-gradient(145deg, #0b1020, #172235);
 }
 
+.project-card-media.has-live-preview {
+  height: auto;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.project-card-media.has-live-preview::after {
+  display: none;
+}
+
 .project-card-media > img {
   width: 100%;
   height: 100%;
@@ -1238,6 +1248,189 @@ a {
 .project-image-placeholder span {
   font: 800 22px ui-monospace, monospace;
   color: #64748b;
+}
+
+.project-preview-shell {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 12px;
+  background: #080b14;
+}
+
+.project-card-media .project-preview-shell {
+  border: 0;
+  border-radius: 0;
+}
+
+.project-preview-toolbar {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 11px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: linear-gradient(110deg, #111827, #0c1424);
+}
+
+.project-preview-lights {
+  display: inline-flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.project-preview-lights i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #475569;
+}
+
+.project-preview-lights i:first-child {
+  background: #fb7185;
+}
+
+.project-preview-lights i:nth-child(2) {
+  background: #fbbf24;
+}
+
+.project-preview-lights i:nth-child(3) {
+  background: #34d399;
+}
+
+.project-preview-caption {
+  min-width: 0;
+  overflow: hidden;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-preview-open {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--cyan);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.project-preview-open:hover {
+  color: #bae6fd;
+}
+
+.project-preview-viewport {
+  position: relative;
+  height: clamp(280px, var(--project-preview-height, 520px), 900px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0, rgba(14, 165, 233, 0.1), transparent 62%),
+    #080b14;
+}
+
+.project-preview-iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  background: white;
+}
+
+.project-preview-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 16px;
+  color: #cbd5e1;
+  background: rgba(8, 11, 20, 0.88);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.project-preview-fallback {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #e2e8f0;
+  background: #080b14;
+}
+
+.project-preview-fallback img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.58;
+}
+
+.project-preview-fallback > span,
+.project-preview-fallback > small {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  text-align: center;
+  text-shadow: 0 2px 12px #020617;
+}
+
+.project-preview-fallback > span {
+  top: 42%;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.project-preview-fallback > small {
+  top: calc(42% + 24px);
+  color: #cbd5e1;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.project-preview-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: #e2e8f0;
+  text-align: center;
+}
+
+.project-preview-placeholder > span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.project-preview-placeholder > small {
+  max-width: 340px;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.project-preview-note {
+  margin: 0;
+  padding: 8px 11px;
+  color: #94a3b8;
+  font-size: 10px;
+  line-height: 1.45;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  background: #0b1020;
+}
+
+.project-preview-mobile-open {
+  display: none;
 }
 
 .project-card-body {
@@ -1307,6 +1500,7 @@ a {
   padding-top: 12px;
   border-top: 1px solid rgba(30, 41, 59, 0.65);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1315,6 +1509,21 @@ a {
 .project-card-footer .text-link {
   margin-top: 0;
   padding-top: 0;
+}
+
+.project-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.project-full-project {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .project-quick-links {
@@ -3832,6 +4041,26 @@ a {
   width: min(920px, 100%);
 }
 
+.cms-form-section {
+  grid-column: 1 / -1;
+  margin: 8px 0 -3px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.cms-form-section h3 {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 13px;
+}
+
+.cms-form-section p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .project-draft-preview,
 .project-gallery-editor {
   grid-column: span 2;
@@ -3840,6 +4069,19 @@ a {
   border-radius: 11px;
   padding: 16px;
   background: rgba(8, 11, 20, 0.62);
+}
+
+.project-draft-live-preview {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.project-draft-live-preview > p {
+  margin: 0;
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .project-draft-heading,
@@ -4837,6 +5079,32 @@ a {
   .project-gallery {
     grid-template-columns: 1fr;
   }
+  .project-preview-viewport {
+    height: min(var(--project-preview-height, 520px), 62vh);
+    min-height: 280px;
+  }
+  .project-preview-mobile-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 38px;
+    margin: 9px 10px 10px;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 8px;
+    background: rgba(14, 116, 144, 0.14);
+    color: #bae6fd;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .project-card-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .project-card-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
   .carousel-slide {
     flex: 0 0 86%;
     min-width: 0;
@@ -4951,6 +5219,7 @@ a {
   .cms-field:has(select),
   .cms-field:has(.image-upload-control),
   .cms-field:has(.file-upload-control),
+  .cms-form-section,
   .cms-checkbox,
   .cms-form-actions,
   .project-draft-preview,

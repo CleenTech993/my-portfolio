@@ -1,4 +1,5 @@
 export type PublishStatus = 'draft' | 'published' | 'archived'
+export type ProjectPreviewType = 'iframe' | 'external_link' | 'disabled'
 
 export interface Profile {
   id: string
@@ -25,6 +26,14 @@ export interface Project {
   technologies: string[]
   github_url: string | null
   live_url: string | null
+  preview_enabled: boolean
+  preview_url: string | null
+  preview_type: ProjectPreviewType
+  preview_height: number
+  preview_interaction_enabled: boolean
+  preview_fallback_image: string | null
+  preview_loading_message: string | null
+  preview_external_link: string | null
   is_featured: boolean
   display_order: number
   status: PublishStatus

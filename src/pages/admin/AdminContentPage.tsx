@@ -6,11 +6,14 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '../../app/components/ConfirmDialog'
+import { ProjectPreviewFrame } from '../../app/components/ProjectPreviewFrame'
 import { compressImage } from '../../lib/compressImage'
+import { getTrustedPreviewUrl } from '../../lib/projectPreview'
 import { getPublicStorageUrl, isSupabaseConfigured } from '../../lib/supabase'
 import { adminService, type AdminRecord, type AdminTable, type AdminValue } from '../../services/admin'
+import type { ProjectPreviewType } from '../../types/database'
 
-type FieldKind = 'text' | 'textarea' | 'url' | 'email' | 'image' | 'file' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select'
+type FieldKind = 'text' | 'textarea' | 'url' | 'email' | 'image' | 'file' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select' | 'section'
 type ImageBucket = 'profile-media' | 'project-media'
 type FileBucket = 'certificates'
 type FieldDefinition = {
@@ -18,6 +21,8 @@ type FieldDefinition = {
   label: string
   kind?: FieldKind
   required?: boolean
+  defaultValue?: string | boolean
+  description?: string
   options?: { label: string; value: string }[]
   imageBucket?: ImageBucket
   fileBucket?: FileBucket
@@ -40,6 +45,30 @@ const modules: Record<string, ModuleDefinition> = {
       { key: 'technologies', label: 'Technologies (one per line)', kind: 'list' },
       { key: 'github_url', label: 'GitHub URL', kind: 'url' },
       { key: 'live_url', label: 'Live URL', kind: 'url' },
+      {
+        key: 'preview_settings',
+        label: 'Live Preview Configuration',
+        kind: 'section',
+        description: 'Use a public HTTPS demo, not an authenticated dashboard. Embedding is sandboxed and may be blocked by the application host.',
+      },
+      { key: 'preview_enabled', label: 'Enable project preview', kind: 'boolean', defaultValue: false },
+      {
+        key: 'preview_type',
+        label: 'Preview type',
+        kind: 'select',
+        defaultValue: 'iframe',
+        options: [
+          { label: 'Embedded application (iframe)', value: 'iframe' },
+          { label: 'External link only', value: 'external_link' },
+          { label: 'Disabled', value: 'disabled' },
+        ],
+      },
+      { key: 'preview_url', label: 'Embedded application URL', kind: 'url' },
+      { key: 'preview_external_link', label: 'View full project URL', kind: 'url' },
+      { key: 'preview_height', label: 'Preview height (280–900 px)', kind: 'number', defaultValue: '520' },
+      { key: 'preview_interaction_enabled', label: 'Allow interaction in preview', kind: 'boolean', defaultValue: true },
+      { key: 'preview_fallback_image', label: 'Fallback image', kind: 'image', imageBucket: 'project-media' },
+      { key: 'preview_loading_message', label: 'Loading message', defaultValue: 'Loading project preview...' },
       { key: 'is_featured', label: 'Featured project', kind: 'boolean' },
       { key: 'display_order', label: 'Display order', kind: 'number' },
       statusField,
@@ -173,17 +202,19 @@ function displayValue(value: AdminValue) {
 function createFormValues(record: AdminRecord | undefined, fields: FieldDefinition[]) {
   return Object.fromEntries(fields.map((field) => {
     const value = record?.[field.key]
+    if (field.kind === 'section') return [field.key, '']
     if (field.kind === 'list') return [field.key, Array.isArray(value) ? value.join('\n') : '']
     if (field.kind === 'json') return [field.key, value ? JSON.stringify(value, null, 2) : '{}']
-    if (field.kind === 'boolean') return [field.key, Boolean(value)]
-      if (field.kind === 'status') return [field.key, String(value ?? 'draft')]
-    return [field.key, value === null || value === undefined ? '' : String(value)]
+    if (field.kind === 'boolean') return [field.key, Boolean(value ?? field.defaultValue)]
+    if (field.kind === 'status') return [field.key, String(value ?? field.defaultValue ?? 'draft')]
+    return [field.key, value === null || value === undefined ? String(field.defaultValue ?? '') : String(value)]
   }))
 }
 
 function parseFormValues(values: Record<string, string | boolean>, fields: FieldDefinition[]): Partial<AdminRecord> {
   const parsed: Record<string, AdminValue> = {}
   for (const field of fields) {
+    if (field.kind === 'section') continue
     const value = values[field.key]
     if (field.kind === 'boolean') {
       parsed[field.key] = Boolean(value)
@@ -202,6 +233,35 @@ function parseFormValues(values: Record<string, string | boolean>, fields: Field
     }
   }
   return parsed as Partial<AdminRecord>
+}
+
+function validateProjectPreviewValues(values: Partial<AdminRecord>) {
+  const enabled = values.preview_enabled === true
+  const previewType = String(values.preview_type ?? 'disabled') as ProjectPreviewType
+  const previewHeight = values.preview_height
+  if (typeof previewHeight !== 'number' || !Number.isInteger(previewHeight) || previewHeight < 280 || previewHeight > 900) {
+    throw new Error('Preview height must be a whole number between 280 and 900 pixels.')
+  }
+  if (enabled && previewType === 'disabled') {
+    throw new Error('Choose an active preview type or turn off the project preview.')
+  }
+
+  const urls = [
+    ['Embedded application URL', values.preview_url],
+    ['View full project URL', values.preview_external_link],
+    ['Fallback image URL', values.preview_fallback_image],
+  ] as const
+  for (const [label, value] of urls) {
+    if (typeof value === 'string' && value && !getTrustedPreviewUrl(value, window.location.origin)) {
+      throw new Error(`${label} must be a public HTTPS URL, without credentials or a local/private host.`)
+    }
+  }
+  if (enabled && previewType === 'iframe' && !String(values.preview_url ?? '').trim()) {
+    throw new Error('Enter an embedded application URL to enable an iframe preview.')
+  }
+  if (enabled && previewType === 'external_link' && !String(values.preview_external_link ?? values.live_url ?? '').trim()) {
+    throw new Error('Enter a live project URL for the external-link preview.')
+  }
 }
 
 function errorText(error: unknown) {
@@ -430,10 +490,28 @@ function ProjectLivePreview({ values, images = [] }: { values: Record<string, st
   const description = String(values.full_description ?? '').trim()
   const technologies = String(values.technologies ?? '').split(/\r?\n/).map((technology) => technology.trim()).filter(Boolean)
   const status = String(values.status ?? 'draft')
+  const previewSettings = {
+    preview_enabled: Boolean(values.preview_enabled),
+    preview_url: String(values.preview_url ?? '').trim() || null,
+    preview_type: String(values.preview_type ?? 'disabled') as ProjectPreviewType,
+    preview_height: Number(values.preview_height) || 520,
+    preview_interaction_enabled: Boolean(values.preview_interaction_enabled),
+    preview_fallback_image: String(values.preview_fallback_image ?? '').trim() || null,
+    preview_loading_message: String(values.preview_loading_message ?? '').trim() || null,
+    preview_external_link: String(values.preview_external_link ?? '').trim() || null,
+    main_image_url: String(values.main_image_url ?? '').trim() || null,
+    live_url: String(values.live_url ?? '').trim() || null,
+  }
 
   return (
     <article className="project-draft-preview">
       <div className="project-draft-heading"><div><p className="eyebrow">Live draft preview</p><h3>Project detail</h3></div><span className={`status-badge status-${status}`}>{status}</span></div>
+      {previewSettings.preview_enabled && (
+        <div className="project-draft-live-preview">
+          <p>Configured application preview</p>
+          <ProjectPreviewFrame project={previewSettings} title={title} eager />
+        </div>
+      )}
       {imageUrl ? <img className="project-draft-main-image" src={imageUrl} alt={title} /> : <div className="project-draft-image-placeholder"><ImagePlus size={24} /><span>Add a main image to preview it here</span></div>}
       <h2>{title}</h2>
       {String(values.category ?? '').trim() && <p className="project-draft-category">{String(values.category)}</p>}
@@ -670,7 +748,11 @@ function ContentForm({
       return
     }
     try {
-      onSave(parseFormValues(values, definition.fields))
+      const parsedValues = parseFormValues(values, definition.fields)
+      if (definition.table === 'projects') {
+        validateProjectPreviewValues(parsedValues)
+      }
+      onSave(parsedValues)
     } catch (reason) {
       setError(errorText(reason))
     }
@@ -690,6 +772,12 @@ function ContentForm({
           {definition.fields.map((field) => {
             const kind = field.kind ?? 'text'
             const value = values[field.key] ?? ''
+            if (kind === 'section') return (
+              <div className="cms-form-section" key={field.key}>
+                <h3>{field.label}</h3>
+                {field.description && <p>{field.description}</p>}
+              </div>
+            )
             if (kind === 'boolean') return (
               <label className="cms-checkbox" key={field.key}>
                 <input type="checkbox" checked={Boolean(value)} onChange={(event) => updateFieldValue(field.key, event.target.checked)} />
@@ -733,6 +821,8 @@ function ContentForm({
                   <textarea {...common} rows={kind === 'json' || kind === 'list' ? 5 : 3} spellCheck={kind !== 'json'} />
                 ) : kind === 'status' ? (
                   <select {...common}><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select>
+                ) : kind === 'select' && field.options ? (
+                  <select {...common}>{field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                 ) : kind === 'select' && field.key === 'category_id' ? (
                   <select {...common}><option value="">Uncategorized</option>{categories?.map((category) => <option key={category.id} value={category.id}>{String(category.name ?? '')}</option>)}</select>
                 ) : (

@@ -13,6 +13,7 @@ import { ProjectCard } from '../../app/components/ProjectCard'
 import { ProjectCarousel } from '../../app/components/ProjectCarousel'
 import { Typewriter } from '../../app/components/Typewriter'
 import { resolveHeroConfig } from '../../lib/heroConfig'
+import { getProjectOpenUrl } from '../../lib/projectPreview'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { downloadGeneratedResume } from '../../lib/resumePdf'
 import { portfolioService } from '../../services/portfolio'
@@ -526,6 +527,7 @@ function ProjectDetailPage() {
 
   const { project, images } = detail.data
   const mainImageOffset = project.main_image_url ? 1 : 0
+  const projectUrl = getProjectOpenUrl(project)
 
   return (
     <article className="inner-page project-detail">
@@ -542,8 +544,8 @@ function ProjectDetailPage() {
           {project.short_description && <p className="project-detail-lead">{project.short_description}</p>}
         </div>
         <div className="project-detail-actions">
-          {project.live_url && (
-            <a className="button button-primary" href={project.live_url} target="_blank" rel="noreferrer">
+          {projectUrl && (
+            <a className="button button-primary" href={projectUrl} target="_blank" rel="noreferrer">
               Live project <ExternalLink size={16} />
             </a>
           )}
