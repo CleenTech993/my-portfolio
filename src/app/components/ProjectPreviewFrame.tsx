@@ -98,10 +98,10 @@ export function ProjectPreviewFrame({ project, title, eager = false }: Props) {
         ) : fallbackImage ? (
           <div className="project-preview-fallback">
             <img src={fallbackImage} alt={`${title} ${project.preview_fallback_image ? 'preview fallback' : 'project screenshot'}`} loading="lazy" />
-            <span>{unavailable ? 'Preview unavailable' : project.preview_type === 'external_link' ? 'Open the live application in a new tab' : project.preview_fallback_image ? 'Preview fallback image' : 'Project screenshot'}</span>
-            {unavailable
-              ? <small>Embedding may be blocked by the application host. Use the live project link instead.</small>
-              : !nearViewport && isFrameRequested && <small>Interactive preview loads as you scroll to this card.</small>}
+            <div className="project-preview-fallback-message">
+              <span>{unavailable ? 'Embedded preview unavailable' : project.preview_type === 'external_link' ? 'Live demo' : project.preview_fallback_image ? 'Preview image' : 'Project screenshot'}</span>
+              <small>{unavailable || project.preview_type === 'external_link' ? 'Opens securely in a new tab' : !nearViewport && isFrameRequested ? 'Interactive preview loads as you scroll to this card' : 'Preview image'}</small>
+            </div>
           </div>
         ) : (
           <div className="project-preview-placeholder">
