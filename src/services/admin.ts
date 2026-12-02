@@ -167,29 +167,42 @@ export const adminService = {
     return recordAction(payload.status === 'published' ? 'published' : 'updated', 'homepage_sections', data?.id)
   },
 
-  async saveProfile(record: Partial<AdminRecord>, id?: string) {
+  async saveProfile(
+    record: Partial<AdminRecord>,
+    id?: string,
+  ): Promise<{ profile: AdminRecord; auditWarning: string | null }> {
     const { id: ignoredId, ...payload } = record
     void ignoredId
+    const verifyLocation = (profile: AdminRecord) => {
+      if ('location' in payload && profile.location !== payload.location) {
+        throw new Error('The saved profile location does not match the value entered. Please try saving again.')
+      }
+      return profile
+    }
 
     if (id) {
       const { data, error } = await client()
         .from('profiles')
         .update(payload as never)
         .eq('id', id)
-        .select('id')
+        .select('*')
         .maybeSingle()
       if (error) throw error
       if (!data) throw new Error('Profile was not updated. Reload the profile and try again.')
-      return recordAction('updated', 'profiles', data.id)
+      const profile = verifyLocation(data as unknown as AdminRecord)
+      const auditWarning = await recordAction('updated', 'profiles', profile.id)
+      return { profile, auditWarning }
     }
 
     const { data, error } = await client()
       .from('profiles')
       .insert(payload as never)
-      .select('id')
+      .select('*')
       .single()
     if (error) throw error
-    return recordAction('created', 'profiles', data.id)
+    const profile = verifyLocation(data as unknown as AdminRecord)
+    const auditWarning = await recordAction('created', 'profiles', profile.id)
+    return { profile, auditWarning }
   },
 
   async messages(): Promise<AdminRecord[]> {

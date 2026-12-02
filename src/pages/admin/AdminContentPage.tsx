@@ -941,7 +941,10 @@ function ProfileModule() {
   }
   const saveMutation = useMutation({
     mutationFn: (values: Partial<AdminRecord>) => adminService.saveProfile(values, profile.data?.id),
-    onSuccess: async (auditWarning) => {
+    onSuccess: async ({ profile: savedProfile, auditWarning }) => {
+      queryClient.setQueryData(['admin-profile'], savedProfile)
+      queryClient.setQueryData(['profile'], savedProfile)
+      queryClient.setQueryData(['profile-about'], savedProfile)
       await queryClient.invalidateQueries({ queryKey: ['admin-profile'] })
       await queryClient.invalidateQueries({ queryKey: ['profile'] })
       await queryClient.invalidateQueries({ queryKey: ['profile-about'] })
