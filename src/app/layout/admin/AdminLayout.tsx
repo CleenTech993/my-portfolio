@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award, BarChart3, Bell, BriefcaseBusiness, ChevronLeft, ExternalLink, FileText, FolderKanban,
   Globe, GraduationCap, History, Home, Image, LayoutDashboard, LogOut, Menu, MessageSquare,
-  ScrollText, Search, Settings, Share2, Sparkles, Trophy, UserRound, Wrench, type LucideIcon,
+  ScrollText, Search, Settings, Share2, Sparkles, Trophy, UserRound, UsersRound, Wrench,
+  type LucideIcon,
 } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAdminSession } from '../../../lib/auth'
@@ -33,6 +34,7 @@ const navGroups: NavGroup[] = [
       { label: 'Education', to: '/admin/education', icon: GraduationCap, keywords: 'degree university' },
       { label: 'Certifications', to: '/admin/certifications', icon: Award, keywords: 'credentials certificates' },
       { label: 'Achievements', to: '/admin/achievements', icon: Trophy, keywords: 'awards honors' },
+      { label: 'Referees', to: '/admin/referees', icon: UsersRound, keywords: 'cv resume references referee' },
     ],
   },
   {

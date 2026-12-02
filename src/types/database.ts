@@ -111,6 +111,20 @@ export interface Achievement {
   status: PublishStatus
 }
 
+export interface Referee {
+  id: string
+  full_name: string
+  professional_title: string | null
+  organization: string | null
+  relationship: string | null
+  email: string | null
+  phone: string | null
+  display_order: number
+  status: PublishStatus
+  created_at: string
+  updated_at: string
+}
+
 export interface SocialLink {
   id: string
   platform: string
@@ -140,6 +154,7 @@ export type PortfolioTable =
   | 'education'
   | 'certifications'
   | 'achievements'
+  | 'referees'
   | 'social_links'
   | 'contact_messages'
   | 'media_assets'
@@ -339,6 +354,7 @@ type TableRows = {
   education: EducationRow
   certifications: CertificationRow
   achievements: AchievementRow
+  referees: Referee
   social_links: SocialLinkRow
   contact_messages: ContactMessage
   media_assets: MediaAsset

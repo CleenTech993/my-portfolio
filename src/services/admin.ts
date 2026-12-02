@@ -14,6 +14,7 @@ export type AdminTable =
   | 'education'
   | 'certifications'
   | 'achievements'
+  | 'referees'
   | 'social_links'
   | 'contact_messages'
   | 'media_assets'
@@ -116,7 +117,13 @@ export const adminService = {
   },
 
   async getProfile(): Promise<AdminRecord | null> {
-    const { data, error } = await client().from('profiles').select('*').limit(1).maybeSingle()
+    const { data, error } = await client()
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(1)
+      .maybeSingle()
     if (error) throw error
     return data as unknown as AdminRecord | null
   },
@@ -161,7 +168,28 @@ export const adminService = {
   },
 
   async saveProfile(record: Partial<AdminRecord>, id?: string) {
-    return this.save('profiles', record, id)
+    const { id: ignoredId, ...payload } = record
+    void ignoredId
+
+    if (id) {
+      const { data, error } = await client()
+        .from('profiles')
+        .update(payload as never)
+        .eq('id', id)
+        .select('id')
+        .maybeSingle()
+      if (error) throw error
+      if (!data) throw new Error('Profile was not updated. Reload the profile and try again.')
+      return recordAction('updated', 'profiles', data.id)
+    }
+
+    const { data, error } = await client()
+      .from('profiles')
+      .insert(payload as never)
+      .select('id')
+      .single()
+    if (error) throw error
+    return recordAction('created', 'profiles', data.id)
   },
 
   async messages(): Promise<AdminRecord[]> {

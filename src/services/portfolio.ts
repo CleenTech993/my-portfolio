@@ -7,6 +7,7 @@ import type {
   Profile,
   Project,
   ProjectImage,
+  Referee,
   ResumeVersion,
   HomepageSection,
   SiteSettings,
@@ -25,6 +26,8 @@ export const portfolioService = {
     const { data, error } = await client()
       .from('profiles')
       .select('*')
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
       .limit(1)
       .maybeSingle()
     if (error) throw error
@@ -150,6 +153,17 @@ export const portfolioService = {
     return (data ?? []) as Achievement[]
   },
 
+  async getReferees(): Promise<Referee[]> {
+    const { data, error } = await client()
+      .from('referees')
+      .select('*')
+      .eq('status', 'published')
+      .order('display_order')
+      .order('created_at')
+    if (error) throw error
+    return (data ?? []) as Referee[]
+  },
+
   async getResume(): Promise<ResumeVersion | null> {
     const { data, error } = await client()
       .from('resume_versions')
@@ -161,6 +175,18 @@ export const portfolioService = {
       .maybeSingle()
     if (error) throw error
     return (data as ResumeVersion | null)
+  },
+
+  async getGeneratedResumeContent() {
+    const [profile, experience, education, skills, certifications, referees] = await Promise.all([
+      this.getProfile(),
+      this.getExperiences(),
+      this.getEducation(),
+      this.getSkills(),
+      this.getCertifications(),
+      this.getReferees(),
+    ])
+    return { profile, experience, education, skills, certifications, referees }
   },
 
   async submitMessage(input: { full_name: string; email: string; subject?: string; message: string }) {

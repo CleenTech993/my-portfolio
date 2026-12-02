@@ -10,7 +10,7 @@ import { compressImage } from '../../lib/compressImage'
 import { getPublicStorageUrl, isSupabaseConfigured } from '../../lib/supabase'
 import { adminService, type AdminRecord, type AdminTable, type AdminValue } from '../../services/admin'
 
-type FieldKind = 'text' | 'textarea' | 'url' | 'image' | 'file' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select'
+type FieldKind = 'text' | 'textarea' | 'url' | 'email' | 'image' | 'file' | 'number' | 'date' | 'list' | 'status' | 'boolean' | 'json' | 'select'
 type ImageBucket = 'profile-media' | 'project-media'
 type FileBucket = 'certificates'
 type FieldDefinition = {
@@ -105,6 +105,18 @@ const modules: Record<string, ModuleDefinition> = {
       { key: 'achievement_date', label: 'Date', kind: 'date' },
       { key: 'file_url', label: 'Supporting file', kind: 'file', fileBucket: 'certificates' },
       { key: 'is_featured', label: 'Featured achievement', kind: 'boolean' },
+      { key: 'display_order', label: 'Display order', kind: 'number' },
+      statusField,
+    ],
+  },
+  referees: {
+    title: 'Referees', table: 'referees', fields: [
+      { key: 'full_name', label: 'Full name', required: true },
+      { key: 'professional_title', label: 'Professional title' },
+      { key: 'organization', label: 'Organization' },
+      { key: 'relationship', label: 'Relationship' },
+      { key: 'email', label: 'Email', kind: 'email' },
+      { key: 'phone', label: 'Phone' },
       { key: 'display_order', label: 'Display order', kind: 'number' },
       statusField,
     ],
@@ -598,6 +610,7 @@ async function invalidatePublicQueries(queryClient: QueryClient, table: AdminTab
     education: [['education-about']],
     certifications: [['certifications'], ['certifications-preview']],
     achievements: [['achievements'], ['achievements-preview']],
+    referees: [['resume-generator']],
     social_links: [['social-links']],
     resume_versions: [['resume']],
   }
@@ -723,7 +736,7 @@ function ContentForm({
                 ) : kind === 'select' && field.key === 'category_id' ? (
                   <select {...common}><option value="">Uncategorized</option>{categories?.map((category) => <option key={category.id} value={category.id}>{String(category.name ?? '')}</option>)}</select>
                 ) : (
-                  <input {...common} type={kind === 'url' ? 'url' : kind === 'date' ? 'date' : kind === 'number' ? 'number' : 'text'} />
+                  <input {...common} type={kind === 'url' ? 'url' : kind === 'email' ? 'email' : kind === 'date' ? 'date' : kind === 'number' ? 'number' : 'text'} />
                 )}
               </label>
             )
@@ -829,6 +842,7 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
         <div><p className="eyebrow">Content management</p><h1>{definition.title}</h1></div>
         <button className="button button-primary" type="button" onClick={() => setEditing(null)}><Plus size={16} /> Add {definition.title.replace(/s$/, '')}</button>
       </div>
+      {moduleKey === 'referees' && <p className="upload-hint">Only published referees are included in the generated CV. Publishing makes their contact details publicly accessible.</p>}
       <NoticeBanner message={notice} onDismiss={() => setNotice('')} />
       {mutation.error && <p className="form-error" role="alert">Save failed: {errorText(mutation.error)}</p>}
       {remove.error && <p className="form-error" role="alert">Delete failed: {errorText(remove.error)}</p>}

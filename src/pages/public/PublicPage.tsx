@@ -14,6 +14,7 @@ import { ProjectCarousel } from '../../app/components/ProjectCarousel'
 import { Typewriter } from '../../app/components/Typewriter'
 import { resolveHeroConfig } from '../../lib/heroConfig'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { downloadGeneratedResume } from '../../lib/resumePdf'
 import { portfolioService } from '../../services/portfolio'
 
 const contactSchema = z.object({
@@ -56,22 +57,68 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
 }
 
+function downloadFile(file: Blob, fileName: string) {
+  const url = URL.createObjectURL(file)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function ResumeButton({ className = 'button button-secondary', hideWhenUnavailable = false }: { className?: string; hideWhenUnavailable?: boolean }) {
   const resume = useContent('resume', isSupabaseConfigured, () => portfolioService.getResume())
-  if (!resume.data) {
-    if (hideWhenUnavailable) return null
-    return (
-      <button className={className} type="button" disabled title="No published CV available yet">
-        <Download size={16} /> Download CV
-      </button>
-    )
+  const generated = useContent('resume-generator', isSupabaseConfigured, () => portfolioService.getGeneratedResumeContent())
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
+  const hasGeneratedContent = Boolean(generated.data && (
+    generated.data.profile
+    || generated.data.experience.length
+    || generated.data.education.length
+    || generated.data.skills.skills.length
+    || generated.data.certifications.length
+    || generated.data.referees.length
+  ))
+  const available = Boolean(resume.data || hasGeneratedContent)
+  const loading = resume.isLoading || generated.isLoading
+
+  const handleDownload = async () => {
+    setDownloadError('')
+    setDownloading(true)
+    try {
+      if (resume.data) {
+        if (!supabase) throw new Error('CV downloads are unavailable because Supabase is not configured.')
+        const { data, error } = await supabase.storage.from('documents').download(resume.data.storage_path)
+        if (error) throw error
+        downloadFile(data, resume.data.file_name || 'cv.pdf')
+      } else if (generated.data && hasGeneratedContent) {
+        await downloadGeneratedResume(generated.data)
+      } else {
+        throw new Error('No uploaded or generated CV is available yet.')
+      }
+    } catch (reason) {
+      setDownloadError(reason instanceof Error ? reason.message : 'The CV could not be downloaded.')
+    } finally {
+      setDownloading(false)
+    }
   }
-  const url = supabase?.storage.from('documents').getPublicUrl(resume.data.storage_path).data.publicUrl
-  if (!url) return null
+
+  if (hideWhenUnavailable && !loading && !available) return null
   return (
-    <a className={className} href={url} target="_blank" rel="noreferrer">
-      <Download size={16} /> Download CV
-    </a>
+    <>
+      <button
+        className={className}
+        type="button"
+        disabled={downloading || loading || !available}
+        title={available ? 'Download the latest CV' : 'No uploaded or generated CV is available yet'}
+        onClick={() => void handleDownload()}
+      >
+        <Download size={16} /> {downloading ? 'Preparing CV...' : 'Download CV'}
+      </button>
+      {downloadError && <p className="form-error" role="alert">{downloadError}</p>}
+    </>
   )
 }
 
