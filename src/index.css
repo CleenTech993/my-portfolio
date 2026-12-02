@@ -333,6 +333,16 @@ a {
   animation: whatsapp-glow 2.6s ease-in-out infinite;
 }
 
+.floating-whatsapp:not(.is-open)::before {
+  position: absolute;
+  inset: -5px;
+  border: 2px solid rgba(74, 222, 128, 0.72);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: whatsapp-ring 2.2s ease-out infinite;
+  content: "";
+}
+
 .floating-whatsapp:not(.is-open) > svg {
   filter: drop-shadow(0 0 4px rgba(240, 253, 244, 0.75));
 }
@@ -346,6 +356,13 @@ a {
 .floating-whatsapp:not(.is-open):focus-visible {
   animation-play-state: paused;
   box-shadow: 0 18px 40px rgba(22, 163, 74, 0.56), 0 0 0 8px rgba(34, 197, 94, 0.22), 0 0 30px rgba(74, 222, 128, 0.45);
+}
+
+.floating-whatsapp:not(.is-open):hover::before,
+.floating-whatsapp:not(.is-open):focus-visible::before {
+  animation-play-state: paused;
+  transform: scale(1.12);
+  opacity: 0.65;
 }
 
 .floating-whatsapp:focus-visible {
@@ -365,6 +382,17 @@ a {
   }
   50% {
     box-shadow: 0 14px 36px rgba(22, 163, 74, 0.5), 0 0 0 11px rgba(34, 197, 94, 0.02), 0 0 28px rgba(74, 222, 128, 0.48);
+  }
+}
+
+@keyframes whatsapp-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.72;
+  }
+  70%, 100% {
+    transform: scale(1.58);
+    opacity: 0;
   }
 }
 
@@ -5361,6 +5389,7 @@ a {
   .loading-card,
   .spin,
   .floating-whatsapp:not(.is-open),
+  .floating-whatsapp:not(.is-open)::before,
   .typewriter-cursor {
     animation: none !important;
   }
