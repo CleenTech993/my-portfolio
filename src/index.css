@@ -637,10 +637,31 @@ a {
   transition: color 0.2s, border-color 0.2s, transform 0.2s, background 0.2s;
 }
 
-.social-row a:hover {
-  color: var(--cyan);
-  border-color: rgba(56, 189, 248, 0.55);
-  background: rgba(14, 116, 144, 0.16);
+.social-row a[data-platform="facebook"] { --social-brand-color: #1877f2; }
+.social-row a[data-platform="instagram"] { --social-brand-color: #e4405f; }
+.social-row a[data-platform="linkedin"] { --social-brand-color: #0a66c2; }
+.social-row a[data-platform="github"] { --social-brand-color: #f0f6fc; }
+.social-row a[data-platform="youtube"] { --social-brand-color: #ff0033; }
+.social-row a[data-platform="x"] { --social-brand-color: #f8fafc; }
+.social-row a[data-platform="tiktok"] { --social-brand-color: #25f4ee; }
+.social-row a[data-platform="whatsapp"] { --social-brand-color: #25d366; }
+.social-row a[data-platform="telegram"] { --social-brand-color: #2aabee; }
+.social-row a[data-platform="behance"] { --social-brand-color: #1769ff; }
+.social-row a[data-platform="dribbble"] { --social-brand-color: #ea4c89; }
+.social-row a[data-platform="medium"] { --social-brand-color: #f0f6fc; }
+.social-row a[data-platform="devto"] { --social-brand-color: #f0f6fc; }
+.social-row a[data-platform="stackoverflow"] { --social-brand-color: #f48024; }
+.social-row a[data-platform="reddit"] { --social-brand-color: #ff4500; }
+.social-row a[data-platform="pinterest"] { --social-brand-color: #e60023; }
+.social-row a[data-platform="email"] { --social-brand-color: #ea4335; }
+.social-row a[data-platform="website"] { --social-brand-color: #38bdf8; }
+
+.social-row a:hover,
+.social-row a:focus-visible {
+  color: var(--social-brand-color, var(--cyan));
+  border-color: var(--social-brand-color, rgba(56, 189, 248, 0.55));
+  background: color-mix(in srgb, var(--social-brand-color, #38bdf8) 13%, rgba(15, 23, 42, 0.45));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--social-brand-color, #38bdf8) 22%, transparent);
   transform: translateY(-2px);
 }
 

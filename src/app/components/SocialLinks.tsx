@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, CodeXml, ExternalLink, Globe, Mail, Play } from 'lucide-react'
+import { ExternalLink, Globe, Mail, Play } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { isSupabaseConfigured } from '../../lib/supabase'
 import { portfolioService } from '../../services/portfolio'
@@ -22,14 +22,64 @@ function LinkedInMark({ size = 17 }: { size?: number }) {
   )
 }
 
-function getPlatformIcon(platform: string, url: string) {
+function FacebookMark({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.6 1.6-1.6h1.7V3.5c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.2H7.3V13h2.8v8h3.4Z" />
+    </svg>
+  )
+}
+
+function InstagramMark({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+function XMark({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M18.9 2h3l-6.55 7.49L23 22h-6.1l-4.77-7.17L5.86 22H2.84l7-8.01L2.5 2h6.25l4.3 6.56L18.9 2Zm-1.07 18h1.66L7.76 3.9H5.98z" />
+    </svg>
+  )
+}
+
+function getPlatformKey(platform: string, url: string) {
   const value = `${platform} ${url}`.toLowerCase()
-  if (value.includes('github')) return <GitHubMark size={17} />
-  if (value.includes('linkedin')) return <LinkedInMark size={17} />
-  if (value.includes('mail') || value.startsWith('mailto:')) return <Mail size={17} />
-  if (value.includes('youtube')) return <Play size={17} />
-  if (value.includes('x.com') || value.includes('twitter')) return <CodeXml size={17} />
-  if (value.includes('portfolio') || value.includes('website') || value.includes('blog')) return <Globe size={17} />
+  if (value.includes('facebook')) return 'facebook'
+  if (value.includes('instagram')) return 'instagram'
+  if (value.includes('linkedin')) return 'linkedin'
+  if (value.includes('github')) return 'github'
+  if (value.includes('youtube') || value.includes('youtu.be')) return 'youtube'
+  if (value.includes('x.com') || value.includes('twitter')) return 'x'
+  if (value.includes('tiktok')) return 'tiktok'
+  if (value.includes('whatsapp') || value.includes('wa.me')) return 'whatsapp'
+  if (value.includes('telegram') || value.includes('t.me')) return 'telegram'
+  if (value.includes('behance')) return 'behance'
+  if (value.includes('dribbble')) return 'dribbble'
+  if (value.includes('medium')) return 'medium'
+  if (value.includes('dev.to')) return 'devto'
+  if (value.includes('stackoverflow')) return 'stackoverflow'
+  if (value.includes('reddit')) return 'reddit'
+  if (value.includes('pinterest')) return 'pinterest'
+  if (value.includes('mail') || url.startsWith('mailto:')) return 'email'
+  if (value.includes('portfolio') || value.includes('website') || value.includes('blog')) return 'website'
+  return 'other'
+}
+
+function getPlatformIcon(platformKey: string) {
+  if (platformKey === 'facebook') return <FacebookMark size={17} />
+  if (platformKey === 'instagram') return <InstagramMark size={17} />
+  if (platformKey === 'github') return <GitHubMark size={17} />
+  if (platformKey === 'linkedin') return <LinkedInMark size={17} />
+  if (platformKey === 'email') return <Mail size={17} />
+  if (platformKey === 'youtube') return <Play size={17} />
+  if (platformKey === 'x') return <XMark size={17} />
+  if (platformKey === 'website') return <Globe size={17} />
   return <ExternalLink size={17} />
 }
 
@@ -43,14 +93,14 @@ export function SocialLinks({ className = 'social-row' }: { className?: string }
   if (!links.data?.length) {
     return (
       <div className={className} aria-label="Social links">
-        <a href="mailto:hello@clintonochieng.com" aria-label="Email" title="Email">
+        <a href="mailto:hello@clintonochieng.com" aria-label="Email" title="Email" data-platform="email">
           <Mail size={17} />
         </a>
-        <a href="https://github.com/" target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub">
+        <a href="https://github.com/" target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub" data-platform="github">
           <GitHubMark size={17} />
         </a>
-        <a href="https://linkedin.com/" target="_blank" rel="noreferrer" aria-label="LinkedIn" title="LinkedIn">
-          <BriefcaseBusiness size={17} />
+        <a href="https://linkedin.com/" target="_blank" rel="noreferrer" aria-label="LinkedIn" title="LinkedIn" data-platform="linkedin">
+          <LinkedInMark size={17} />
         </a>
       </div>
     )
@@ -60,6 +110,7 @@ export function SocialLinks({ className = 'social-row' }: { className?: string }
     <div className={className} aria-label="Social links">
       {links.data.map((link) => {
         const isMail = link.url.startsWith('mailto:') || link.platform.toLowerCase().includes('mail')
+        const platformKey = getPlatformKey(link.platform, link.url)
         return (
           <a
             key={link.id}
@@ -68,8 +119,9 @@ export function SocialLinks({ className = 'social-row' }: { className?: string }
             rel={isMail ? undefined : 'noreferrer'}
             aria-label={link.platform}
             title={link.platform}
+            data-platform={platformKey}
           >
-            {getPlatformIcon(link.platform, link.url)}
+            {getPlatformIcon(platformKey)}
           </a>
         )
       })}

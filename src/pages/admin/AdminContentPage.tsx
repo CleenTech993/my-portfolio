@@ -163,7 +163,33 @@ const modules: Record<string, ModuleDefinition> = {
   },
   'social-links': {
     title: 'Social links', table: 'social_links', fields: [
-      { key: 'platform', label: 'Platform', required: true },
+      {
+        key: 'platform',
+        label: 'Platform',
+        kind: 'select',
+        required: true,
+        options: [
+          { label: 'Facebook', value: 'Facebook' },
+          { label: 'Instagram', value: 'Instagram' },
+          { label: 'LinkedIn', value: 'LinkedIn' },
+          { label: 'GitHub', value: 'GitHub' },
+          { label: 'YouTube', value: 'YouTube' },
+          { label: 'X (Twitter)', value: 'X (Twitter)' },
+          { label: 'TikTok', value: 'TikTok' },
+          { label: 'WhatsApp', value: 'WhatsApp' },
+          { label: 'Telegram', value: 'Telegram' },
+          { label: 'Behance', value: 'Behance' },
+          { label: 'Dribbble', value: 'Dribbble' },
+          { label: 'Medium', value: 'Medium' },
+          { label: 'Dev.to', value: 'Dev.to' },
+          { label: 'Stack Overflow', value: 'Stack Overflow' },
+          { label: 'Reddit', value: 'Reddit' },
+          { label: 'Pinterest', value: 'Pinterest' },
+          { label: 'Website / Blog', value: 'Website / Blog' },
+          { label: 'Email', value: 'Email' },
+          { label: 'Other', value: 'Other' },
+        ],
+      },
       { key: 'url', label: 'URL', kind: 'url', required: true },
       { key: 'is_visible', label: 'Visible on site', kind: 'boolean' },
       { key: 'display_order', label: 'Display order', kind: 'number' },
@@ -822,7 +848,10 @@ function ContentForm({
                 ) : kind === 'status' ? (
                   <select {...common}><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select>
                 ) : kind === 'select' && field.options ? (
-                  <select {...common}>{field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+                  <select {...common}>
+                    {String(value) && !field.options.some((option) => option.value === String(value)) && <option value={String(value)}>{String(value)} (existing)</option>}
+                    {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
                 ) : kind === 'select' && field.key === 'category_id' ? (
                   <select {...common}><option value="">Uncategorized</option>{categories?.map((category) => <option key={category.id} value={category.id}>{String(category.name ?? '')}</option>)}</select>
                 ) : (
