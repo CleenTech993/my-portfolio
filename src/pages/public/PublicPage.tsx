@@ -587,6 +587,16 @@ function ProjectDetailPage() {
   const { project, images } = detail.data
   const mainImageOffset = project.main_image_url ? 1 : 0
   const projectUrl = getProjectOpenUrl(project)
+  const keyFeatures = project.key_features?.filter((feature) => feature.trim()) ?? []
+  const hasCaseStudy = Boolean(
+    project.problem_statement?.trim()
+    || project.proposed_solution?.trim()
+    || keyFeatures.length
+    || project.my_role?.trim()
+    || project.development_challenges?.trim()
+    || project.technical_decisions?.trim()
+    || project.project_outcomes?.trim(),
+  )
 
   return (
     <article className="inner-page project-detail">
@@ -654,6 +664,56 @@ function ProjectDetailPage() {
           )}
         </aside>
       </div>
+
+      {hasCaseStudy && (
+        <section className="project-case-study" aria-labelledby="project-case-study-title">
+          <h2 id="project-case-study-title">Project case study</h2>
+          <div className="project-case-study-grid">
+            {project.problem_statement?.trim() && (
+              <article>
+                <h3>Problem</h3>
+                <p>{project.problem_statement}</p>
+              </article>
+            )}
+            {project.proposed_solution?.trim() && (
+              <article>
+                <h3>Proposed solution</h3>
+                <p>{project.proposed_solution}</p>
+              </article>
+            )}
+            {keyFeatures.length > 0 && (
+              <article>
+                <h3>Key features</h3>
+                <ul>{keyFeatures.map((feature, index) => <li key={`${index}-${feature}`}>{feature}</li>)}</ul>
+              </article>
+            )}
+            {project.my_role?.trim() && (
+              <article>
+                <h3>My role and contribution</h3>
+                <p>{project.my_role}</p>
+              </article>
+            )}
+            {project.development_challenges?.trim() && (
+              <article>
+                <h3>Development challenges</h3>
+                <p>{project.development_challenges}</p>
+              </article>
+            )}
+            {project.technical_decisions?.trim() && (
+              <article>
+                <h3>Technical decisions</h3>
+                <p>{project.technical_decisions}</p>
+              </article>
+            )}
+            {project.project_outcomes?.trim() && (
+              <article>
+                <h3>Outcomes</h3>
+                <p>{project.project_outcomes}</p>
+              </article>
+            )}
+          </div>
+        </section>
+      )}
 
       {images.length > 0 && (
         <section className="project-gallery-section" aria-label="Project gallery">

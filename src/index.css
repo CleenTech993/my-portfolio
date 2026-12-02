@@ -2183,6 +2183,59 @@ a {
   margin: 16px 0 0;
 }
 
+.project-case-study {
+  margin-top: 40px;
+  padding: 24px;
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(17, 24, 39, 0.72), rgba(15, 23, 42, 0.52));
+}
+
+.project-case-study > h2 {
+  margin: 0 0 18px;
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+
+.project-case-study-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+
+.project-case-study-grid article {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 12px;
+  background: rgba(8, 11, 20, 0.46);
+}
+
+.project-case-study-grid h3 {
+  margin: 0 0 9px;
+  color: #e2e8f0;
+  font-size: 14px;
+}
+
+.project-case-study-grid p,
+.project-case-study-grid li {
+  color: #b7c3d6;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.project-case-study-grid p {
+  margin: 0;
+}
+
+.project-case-study-grid ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
 .meta-row {
   display: flex;
   justify-content: space-between;

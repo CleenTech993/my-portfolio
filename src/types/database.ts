@@ -21,6 +21,13 @@ export interface Project {
   slug: string
   short_description: string | null
   full_description: string | null
+  problem_statement: string | null
+  proposed_solution: string | null
+  key_features: string[]
+  my_role: string | null
+  development_challenges: string | null
+  technical_decisions: string | null
+  project_outcomes: string | null
   category: string | null
   main_image_url: string | null
   technologies: string[]
