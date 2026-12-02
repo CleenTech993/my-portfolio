@@ -39,6 +39,7 @@ export default function App() {
         <Route path="education" element={<AdminPage />} />
         <Route path="certifications" element={<AdminPage />} />
         <Route path="achievements" element={<AdminPage />} />
+        <Route path="referees" element={<AdminPage />} />
         <Route path="messages" element={<AdminPage />} />
         <Route path="media" element={<AdminPage />} />
         <Route path="resume" element={<AdminPage />} />
