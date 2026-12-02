@@ -29,6 +29,8 @@ const navGroups: NavGroup[] = [
       { label: 'Hero & Typewriter', to: '/admin/hero', icon: Sparkles, keywords: 'typewriter greeting phrases hero' },
       { label: 'Homepage', to: '/admin/homepage', icon: Home, keywords: 'sections visibility hero' },
       { label: 'Projects', to: '/admin/projects', icon: FolderKanban, keywords: 'work case studies portfolio' },
+      { label: 'Services', to: '/admin/services', icon: Wrench, keywords: 'offerings development networking support' },
+      { label: 'Testimonials', to: '/admin/testimonials', icon: MessageSquare, keywords: 'reviews recommendations' },
       { label: 'Experience', to: '/admin/experience', icon: BriefcaseBusiness, keywords: 'jobs career timeline' },
       { label: 'Skills', to: '/admin/skills', icon: Wrench, keywords: 'tech stack categories' },
       { label: 'Education', to: '/admin/education', icon: GraduationCap, keywords: 'degree university' },

@@ -11,6 +11,8 @@ export type AdminTable =
   | 'experiences'
   | 'skill_categories'
   | 'skills'
+  | 'services'
+  | 'testimonials'
   | 'education'
   | 'certifications'
   | 'achievements'
@@ -84,6 +86,17 @@ export const adminService = {
   },
 
   async list(table: AdminTable): Promise<AdminRecord[]> {
+    if (table === 'site_settings') {
+      const { data, error } = await client()
+        .from(table)
+        .select('*')
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1)
+      if (error) throw error
+      return (data ?? []) as unknown as AdminRecord[]
+    }
+
     const { data, error } = await client()
       .from(table)
       .select('*')
@@ -96,17 +109,39 @@ export const adminService = {
   async save(table: AdminTable, record: Partial<AdminRecord>, id?: string): Promise<string | null> {
     const { id: ignoredId, ...payload } = record
     void ignoredId
-    const query = client().from(table)
-    const result = id
-      ? await query.update(payload as never).eq('id', id)
-      : await query.insert(payload as never)
-    if (result.error) throw result.error
+    if (id) {
+      const { data, error } = await client()
+        .from(table)
+        .update(payload as never)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle()
+      if (error) throw error
+      if (!data) throw new Error('No record was updated. Reload the content and try again.')
+      const saved = data as unknown as AdminRecord
+      const mismatch = Object.entries(payload).find(([key, value]) => (
+        key !== 'content'
+        && JSON.stringify(saved[key] ?? null) !== JSON.stringify(value ?? null)
+      ))
+      if (mismatch) {
+        throw new Error(`The "${mismatch[0]}" field did not save. Apply pending database migrations, then try again.`)
+      }
+    } else {
+      const { error } = await client().from(table).insert(payload as never)
+      if (error) throw error
+    }
     return recordAction(id ? 'updated' : 'created', table, id)
   },
 
   async remove(table: AdminTable, id: string): Promise<string | null> {
-    const { error } = await client().from(table).delete().eq('id', id)
+    const { data, error } = await client()
+      .from(table)
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle()
     if (error) throw error
+    if (!data) throw new Error('No record was deleted. Reload the content and try again.')
     return recordAction('deleted', table, id)
   },
 
@@ -215,8 +250,14 @@ export const adminService = {
   },
 
   async updateMessage(id: string, patch: { is_read?: boolean; is_archived?: boolean }) {
-    const { error } = await client().from('contact_messages').update(patch).eq('id', id)
+    const { data, error } = await client()
+      .from('contact_messages')
+      .update(patch)
+      .eq('id', id)
+      .select('id')
+      .maybeSingle()
     if (error) throw error
+    if (!data) throw new Error('No message was updated. Reload the inbox and try again.')
     return recordAction('updated', 'contact_message', id)
   },
 

@@ -11,6 +11,7 @@ const navigation = [
   ['Home', '/'],
   ['About', '/about'],
   ['Projects', '/projects'],
+  ['Services', '/services'],
   ['Experience', '/experience'],
   ['Skills', '/skills'],
   ['Certifications', '/certifications'],

@@ -21,6 +21,7 @@ export default function App() {
         <Route path="about" element={<PublicPage />} />
         <Route path="projects" element={<PublicPage />} />
         <Route path="projects/:slug" element={<PublicPage />} />
+        <Route path="services" element={<PublicPage />} />
         <Route path="experience" element={<PublicPage />} />
         <Route path="skills" element={<PublicPage />} />
         <Route path="certifications" element={<PublicPage />} />
@@ -34,6 +35,8 @@ export default function App() {
         <Route path="hero" element={<AdminPage />} />
         <Route path="homepage" element={<AdminPage />} />
         <Route path="projects" element={<AdminPage />} />
+        <Route path="services" element={<AdminPage />} />
+        <Route path="testimonials" element={<AdminPage />} />
         <Route path="experience" element={<AdminPage />} />
         <Route path="skills" element={<AdminPage />} />
         <Route path="education" element={<AdminPage />} />

@@ -7,6 +7,7 @@ import type {
   Profile,
   Project,
   ProjectImage,
+  PortfolioService,
   Referee,
   ResumeVersion,
   HomepageSection,
@@ -14,6 +15,7 @@ import type {
   Skill,
   SkillCategory,
   SocialLink,
+  Testimonial,
 } from '../types/database'
 
 function client() {
@@ -38,7 +40,8 @@ export const portfolioService = {
     const { data, error } = await client()
       .from('site_settings')
       .select('*')
-      .order('created_at')
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
       .limit(1)
       .maybeSingle()
     if (error) throw error
@@ -106,6 +109,28 @@ export const portfolioService = {
       .order('display_order')
     if (error) throw error
     return (data ?? []) as Experience[]
+  },
+
+  async getServices(): Promise<PortfolioService[]> {
+    const { data, error } = await client()
+      .from('services')
+      .select('*')
+      .eq('status', 'published')
+      .order('display_order')
+      .order('created_at')
+    if (error) throw error
+    return (data ?? []) as PortfolioService[]
+  },
+
+  async getTestimonials(): Promise<Testimonial[]> {
+    const { data, error } = await client()
+      .from('testimonials')
+      .select('*')
+      .eq('status', 'published')
+      .order('display_order')
+      .order('created_at')
+    if (error) throw error
+    return (data ?? []) as Testimonial[]
   },
 
   async getSkills(): Promise<{ categories: SkillCategory[]; skills: Skill[] }> {

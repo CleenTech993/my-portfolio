@@ -91,6 +91,22 @@ const modules: Record<string, ModuleDefinition> = {
     title: 'Experience', table: 'experiences', fields: [
       { key: 'organization', label: 'Organization', required: true },
       { key: 'position', label: 'Position', required: true },
+      {
+        key: 'experience_type',
+        label: 'Experience type',
+        kind: 'select',
+        required: true,
+        defaultValue: 'other',
+        description: 'Existing records stay unclassified as Other until you assign a verified category.',
+        options: [
+          { label: 'Work experience', value: 'work' },
+          { label: 'Technical experience', value: 'technical' },
+          { label: 'Leadership', value: 'leadership' },
+          { label: 'Volunteering', value: 'volunteering' },
+          { label: 'Community experience', value: 'community' },
+          { label: 'Other / unclassified', value: 'other' },
+        ],
+      },
       { key: 'location', label: 'Location' },
       { key: 'start_date', label: 'Start date', kind: 'date' },
       { key: 'end_date', label: 'End date', kind: 'date' },
@@ -106,6 +122,18 @@ const modules: Record<string, ModuleDefinition> = {
       { key: 'name', label: 'Skill name', required: true },
       { key: 'category_id', label: 'Category', kind: 'select' },
       { key: 'description', label: 'Description', kind: 'textarea' },
+      {
+        key: 'proficiency_level',
+        label: 'Proficiency level (optional)',
+        kind: 'select',
+        defaultValue: '',
+        options: [
+          { label: 'Not specified', value: '' },
+          { label: 'Learning', value: 'learning' },
+          { label: 'Working knowledge', value: 'working' },
+          { label: 'Advanced', value: 'advanced' },
+        ],
+      },
       { key: 'is_featured', label: 'Featured skill', kind: 'boolean' },
       { key: 'display_order', label: 'Display order', kind: 'number' },
       statusField,
@@ -151,6 +179,32 @@ const modules: Record<string, ModuleDefinition> = {
       statusField,
     ],
   },
+  services: {
+    title: 'Services', table: 'services', fields: [
+      { key: 'title', label: 'Service name', required: true },
+      { key: 'short_description', label: 'Short description', kind: 'textarea', required: true },
+      { key: 'full_description', label: 'Full description', kind: 'textarea' },
+      { key: 'display_order', label: 'Display order', kind: 'number' },
+      statusField,
+    ],
+  },
+  testimonials: {
+    title: 'Testimonials', table: 'testimonials', fields: [
+      { key: 'full_name', label: "Person's name", required: true },
+      { key: 'professional_title', label: 'Position' },
+      { key: 'organization', label: 'Organization' },
+      {
+        key: 'quote',
+        label: 'Testimonial',
+        kind: 'textarea',
+        required: true,
+        description: 'Publish only a genuine testimonial that the person has authorized.',
+      },
+      { key: 'profile_image_url', label: 'Profile photo (optional)', kind: 'image', imageBucket: 'profile-media' },
+      { key: 'display_order', label: 'Display order', kind: 'number' },
+      statusField,
+    ],
+  },
   referees: {
     title: 'Referees', table: 'referees', fields: [
       { key: 'full_name', label: 'Full name', required: true },
@@ -169,7 +223,7 @@ const modules: Record<string, ModuleDefinition> = {
         key: 'section_key',
         label: 'Section key',
         required: true,
-        description: 'Common keys: hero, capabilities, featured-projects, experience, skills, recognition, home-cta.',
+        description: 'Common keys: hero, capabilities, featured-projects, experience, skills, services, testimonials, recognition, home-cta.',
       },
       { key: 'title', label: 'Title' },
       { key: 'subtitle', label: 'Subtitle' },
@@ -277,6 +331,8 @@ function parseFormValues(values: Record<string, string | boolean>, fields: Field
       const result = schema.safeParse(decoded)
       if (!result.success) throw new Error(`${field.label} must be a JSON object.`)
       parsed[field.key] = result.data as unknown as AdminValue
+    } else if (field.key === 'proficiency_level' && !String(value ?? '').trim()) {
+      parsed[field.key] = null
     } else {
       parsed[field.key] = String(value ?? '').trim() || null
     }
@@ -728,18 +784,21 @@ function ProjectGallery({ projectId }: { projectId: string }) {
 
 async function invalidatePublicQueries(queryClient: QueryClient, table: AdminTable) {
   const keys: Record<string, string[][]> = {
-    profiles: [['profile'], ['profile-about']],
+    profiles: [['profile'], ['profile-about'], ['resume-generator']],
+    site_settings: [['site-settings']],
     homepage_sections: [['homepage-sections'], ['admin-hero-section']],
     projects: [['projects'], ['featured-projects']],
-    experiences: [['experiences'], ['experience-preview']],
-    skills: [['skills'], ['skills-preview']],
-    skill_categories: [['skills'], ['skills-preview']],
-    education: [['education-about']],
-    certifications: [['certifications'], ['certifications-preview']],
+    experiences: [['experiences'], ['experience-preview'], ['resume-generator']],
+    skills: [['skills'], ['skills-preview'], ['resume-generator']],
+    skill_categories: [['skills'], ['skills-preview'], ['resume-generator']],
+    education: [['education-about'], ['resume-generator']],
+    certifications: [['certifications'], ['certifications-preview'], ['resume-generator']],
     achievements: [['achievements'], ['achievements-preview']],
     referees: [['resume-generator']],
     social_links: [['social-links']],
     resume_versions: [['resume']],
+    services: [['services-preview'], ['services-page']],
+    testimonials: [['testimonials-preview']],
   }
   await Promise.all((keys[table] ?? []).map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   if (table === 'projects') {
@@ -748,12 +807,13 @@ async function invalidatePublicQueries(queryClient: QueryClient, table: AdminTab
 }
 
 function ContentForm({
-  definition, initialRecord, categories, busy, onClose, onSave,
+  definition, initialRecord, categories, busy, submitError, onClose, onSave,
 }: {
   definition: ModuleDefinition
   initialRecord?: AdminRecord
   categories?: AdminRecord[]
   busy: boolean
+  submitError?: string
   onClose: () => void
   onSave: (values: Partial<AdminRecord>) => void
 }) {
@@ -816,7 +876,7 @@ function ContentForm({
       }}
     >
       <section className="cms-modal" role="dialog" aria-modal="true" aria-labelledby="cms-form-title">
-        <header><div><p className="eyebrow">{initialRecord ? 'Edit content' : 'New content'}</p><h2 id="cms-form-title">{definition.title}</h2></div><button className="icon-button" type="button" onClick={onClose} aria-label="Close form"><X size={19} /></button></header>
+        <header><div><p className="eyebrow">{initialRecord ? 'Edit content' : 'New content'}</p><h2 id="cms-form-title">{definition.title}</h2></div><button className="icon-button" type="button" onClick={onClose} disabled={busy} aria-label="Close form"><X size={19} /></button></header>
         <form className="cms-form" onSubmit={submit}>
           {definition.fields.map((field) => {
             const kind = field.kind ?? 'text'
@@ -893,7 +953,8 @@ function ContentForm({
             </>
           )}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="cms-form-actions"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Saving...' : 'Save'}</button></div>
+          {submitError && <p className="form-error" role="alert">Save failed: {submitError}</p>}
+          <div className="cms-form-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Saving...' : 'Save'}</button></div>
         </form>
       </section>
     </div>
@@ -930,6 +991,8 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
       setCategoryName('')
       setNotice(auditWarning ? `Category created, but activity logging failed: ${auditWarning}` : 'Category created.')
       await queryClient.invalidateQueries({ queryKey: ['admin-content', 'skill_categories'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin-activity'] })
+      await invalidatePublicQueries(queryClient, 'skill_categories')
     },
   })
   const deleteCategory = useMutation({
@@ -938,6 +1001,8 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
       setNotice(auditWarning ? `Category deleted, but activity logging failed: ${auditWarning}` : 'Category deleted.')
       await queryClient.invalidateQueries({ queryKey: ['admin-content', 'skill_categories'] })
       await queryClient.invalidateQueries({ queryKey: ['admin-content', 'skills'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin-activity'] })
+      await invalidatePublicQueries(queryClient, 'skill_categories')
     },
   })
   const mutation = useMutation({
@@ -969,11 +1034,18 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
   }), [content.data, search, statusFilter])
   const pageSize = 10
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const pageRows = filtered.slice(page * pageSize, (page + 1) * pageSize)
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageRows = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
   const visibleFields = definition.fields.filter((field) => field.key !== 'content' && field.key !== 'full_description' && field.key !== 'responsibilities' && field.key !== 'achievements')
   const hasStatus = definition.fields.some((field) => field.key === 'status')
+  const isSiteSettings = definition.table === 'site_settings'
+  const siteSettingsRecord = isSiteSettings ? content.data?.[0] : undefined
 
   const save = (values: Partial<AdminRecord>) => mutation.mutate({ values, id: editing?.id })
+  const openEditor = (record: AdminRecord | null) => {
+    mutation.reset()
+    setEditing(record)
+  }
   const confirmDelete = (row: AdminRecord) => {
     setRecordToDelete(row)
   }
@@ -983,11 +1055,25 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
     <section>
       <div className="page-heading">
         <div><p className="eyebrow">Content management</p><h1>{definition.title}</h1></div>
-        <button className="button button-primary" type="button" onClick={() => setEditing(null)}><Plus size={16} /> Add {definition.title.replace(/s$/, '')}</button>
+        {(!isSiteSettings || (moduleKey === 'settings' && !siteSettingsRecord && !content.isLoading && !content.error) || siteSettingsRecord) && (
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={() => openEditor(isSiteSettings ? siteSettingsRecord ?? null : null)}
+            disabled={isSiteSettings && content.isLoading}
+          >
+            {isSiteSettings
+              ? <>{siteSettingsRecord ? <Edit3 size={16} /> : <Plus size={16} />}{siteSettingsRecord ? (moduleKey === 'seo' ? 'Edit SEO defaults' : 'Edit Site Settings') : 'Create Site Settings'}</>
+              : <><Plus size={16} /> Add {definition.title.replace(/s$/, '')}</>}
+          </button>
+        )}
       </div>
+      {moduleKey === 'seo' && !content.isLoading && !content.error && !siteSettingsRecord && (
+        <p className="upload-hint">Create the primary settings record in <Link className="text-link" to="/admin/settings">Site Settings</Link> before editing SEO defaults.</p>
+      )}
       {moduleKey === 'referees' && <p className="upload-hint">Only published referees are included in the generated CV. Publishing makes their contact details publicly accessible.</p>}
       <NoticeBanner message={notice} onDismiss={() => setNotice('')} />
-      {mutation.error && <p className="form-error" role="alert">Save failed: {errorText(mutation.error)}</p>}
+      {editing === undefined && mutation.error && <p className="form-error" role="alert">Save failed: {errorText(mutation.error)}</p>}
       {remove.error && <p className="form-error" role="alert">Delete failed: {errorText(remove.error)}</p>}
       {content.error && <QueryError error={content.error} />}
       {moduleKey === 'skills' && (
@@ -998,6 +1084,7 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
             <button className="button button-secondary" type="submit" disabled={addCategory.isPending}><Plus size={15} /> Add category</button>
           </form>
           {addCategory.error && <p className="form-error" role="alert">{errorText(addCategory.error)}</p>}
+          {deleteCategory.error && <p className="form-error" role="alert">{errorText(deleteCategory.error)}</p>}
           <div className="category-list">{categories.data?.map((category) => (
             <span key={category.id}>{String(category.name)}<button type="button" onClick={() => setCategoryToDelete(category)} aria-label={`Delete ${String(category.name)}`}><X size={14} /></button></span>
           ))}</div>
@@ -1016,14 +1103,14 @@ function GenericContent({ moduleKey }: { moduleKey: string }) {
                 {visibleFields.slice(0, 5).map((field) => (
                   <td key={field.key}>{field.key === 'status' ? <span className={`status-badge status-${String(row[field.key] ?? 'draft')}`}>{displayValue(row[field.key])}</span> : displayValue(row[field.key])}</td>
                 ))}
-                <td><div className="row-actions"><button type="button" onClick={() => setEditing(row)} aria-label="Edit record"><Edit3 size={16} /></button><button type="button" className="danger-action" onClick={() => confirmDelete(row)} disabled={remove.isPending} aria-label="Delete record"><Trash2 size={16} /></button></div></td>
+                <td><div className="row-actions"><button type="button" onClick={() => openEditor(row)} aria-label="Edit record"><Edit3 size={16} /></button>{!isSiteSettings && <button type="button" className="danger-action" onClick={() => confirmDelete(row)} disabled={remove.isPending} aria-label="Delete record"><Trash2 size={16} /></button>}</div></td>
               </tr>
             ))}</tbody>
           </table>
         ) : <div className="cms-empty"><FileText size={25} /><strong>{filtered.length ? 'No results on this page' : `No ${definition.title.toLowerCase()} found`}</strong><p>Create a record to manage published content.</p></div>}
       </div>
-      <div className="cms-pagination"><span>{filtered.length} record{filtered.length === 1 ? '' : 's'}</span><div><button type="button" className="button button-secondary" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>Previous</button><span>Page {page + 1} of {pageCount}</span><button type="button" className="button button-secondary" disabled={page + 1 >= pageCount} onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}>Next</button></div></div>
-      {editing !== undefined && <ContentForm definition={definition} initialRecord={editing ?? undefined} categories={categories.data} busy={mutation.isPending} onClose={() => setEditing(undefined)} onSave={save} />}
+      <div className="cms-pagination"><span>{filtered.length} record{filtered.length === 1 ? '' : 's'}</span><div><button type="button" className="button button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button><span>Page {currentPage + 1} of {pageCount}</span><button type="button" className="button button-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button></div></div>
+      {editing !== undefined && <ContentForm definition={definition} initialRecord={editing ?? undefined} categories={categories.data} busy={mutation.isPending} submitError={mutation.error ? errorText(mutation.error) : ''} onClose={() => setEditing(undefined)} onSave={save} />}
       <ConfirmDialog
         open={Boolean(recordToDelete)}
         title={`Delete ${definition.title.replace(/s$/, '').toLowerCase()}?`}
@@ -1102,13 +1189,13 @@ function ProfileModule() {
   const row = profile.data
   return (
     <section>
-      <div className="page-heading"><div><p className="eyebrow">Content management</p><h1>Profile</h1></div><button className="button button-primary" type="button" onClick={() => setEditing(true)}><Edit3 size={16} /> {row ? 'Edit profile' : 'Create profile'}</button></div>
+      <div className="page-heading"><div><p className="eyebrow">Content management</p><h1>Profile</h1></div><button className="button button-primary" type="button" onClick={() => { saveMutation.reset(); setEditing(true) }}><Edit3 size={16} /> {row ? 'Edit profile' : 'Create profile'}</button></div>
       <NoticeBanner message={notice} onDismiss={() => setNotice('')} />
-      {saveMutation.error && <p className="form-error" role="alert">{errorText(saveMutation.error)}</p>}
+      {!editing && saveMutation.error && <p className="form-error" role="alert">{errorText(saveMutation.error)}</p>}
       {profile.isLoading ? <div className="cms-loading"><LoaderCircle className="spin" /> Loading profile...</div> : row ? (
         <article className="profile-summary"><div className="profile-avatar">{row.profile_image_url ? <img src={String(row.profile_image_url)} alt="" /> : 'CO'}</div><div><h2>{String(row.full_name)}</h2><p>{String(row.professional_title)}</p><p>{String(row.email ?? '')} · {String(row.location ?? '')}</p><span className="status-badge status-published">{String(row.availability_status)}</span></div></article>
       ) : <div className="cms-empty"><FileText size={25} /><strong>No profile yet</strong><p>Create the public profile to populate the homepage.</p></div>}
-      {editing && <ContentForm definition={definition} initialRecord={row ?? undefined} busy={saveMutation.isPending} onClose={() => setEditing(false)} onSave={(values) => saveMutation.mutate(values)} />}
+      {editing && <ContentForm definition={definition} initialRecord={row ?? undefined} busy={saveMutation.isPending} submitError={saveMutation.error ? errorText(saveMutation.error) : ''} onClose={() => setEditing(false)} onSave={(values) => saveMutation.mutate(values)} />}
     </section>
   )
 }

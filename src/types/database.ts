@@ -1,5 +1,7 @@
 export type PublishStatus = 'draft' | 'published' | 'archived'
 export type ProjectPreviewType = 'iframe' | 'external_link' | 'disabled'
+export type ExperienceType = 'work' | 'technical' | 'leadership' | 'volunteering' | 'community' | 'other'
+export type SkillProficiencyLevel = 'learning' | 'working' | 'advanced'
 
 export interface Profile {
   id: string
@@ -60,6 +62,7 @@ export interface Experience {
   id: string
   organization: string
   position: string
+  experience_type: ExperienceType
   location: string | null
   start_date: string | null
   end_date: string | null
@@ -82,6 +85,7 @@ export interface Skill {
   category_id: string | null
   name: string
   description: string | null
+  proficiency_level: SkillProficiencyLevel | null
   is_featured: boolean
   display_order: number
   status: PublishStatus
@@ -141,6 +145,30 @@ export interface Referee {
   updated_at: string
 }
 
+export interface PortfolioService {
+  id: string
+  title: string
+  short_description: string
+  full_description: string | null
+  display_order: number
+  status: PublishStatus
+  created_at: string
+  updated_at: string
+}
+
+export interface Testimonial {
+  id: string
+  full_name: string
+  professional_title: string | null
+  organization: string | null
+  quote: string
+  profile_image_url: string | null
+  display_order: number
+  status: PublishStatus
+  created_at: string
+  updated_at: string
+}
+
 export interface SocialLink {
   id: string
   platform: string
@@ -167,6 +195,8 @@ export type PortfolioTable =
   | 'experiences'
   | 'skill_categories'
   | 'skills'
+  | 'services'
+  | 'testimonials'
   | 'education'
   | 'certifications'
   | 'achievements'
@@ -367,6 +397,8 @@ type TableRows = {
   experiences: ExperienceRow
   skill_categories: SkillCategoryRow
   skills: SkillRow
+  services: PortfolioService
+  testimonials: Testimonial
   education: EducationRow
   certifications: CertificationRow
   achievements: AchievementRow

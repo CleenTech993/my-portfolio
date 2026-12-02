@@ -1134,6 +1134,139 @@ a {
   text-underline-offset: 4px;
 }
 
+.service-card-grid,
+.testimonial-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.service-card,
+.testimonial-card {
+  min-width: 0;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: var(--radius-card);
+  padding: 22px;
+  background: linear-gradient(145deg, rgba(17, 24, 39, 0.88), rgba(15, 23, 42, 0.58));
+}
+
+.service-card {
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.service-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(56, 189, 248, 0.34);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.2);
+}
+
+.service-card-index {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 10px;
+  color: #75d7f5;
+  background: rgba(14, 116, 144, 0.13);
+  font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.service-card h3 {
+  margin: 20px 0 8px;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.service-card p,
+.testimonial-card blockquote {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.service-card .service-card-detail {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.testimonial-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0;
+}
+
+.testimonial-card blockquote {
+  color: #dbeafe;
+  font-size: 15px;
+}
+
+.testimonial-attribution {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.testimonial-attribution img {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.testimonial-attribution strong,
+.testimonial-attribution small {
+  display: block;
+}
+
+.testimonial-attribution strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.testimonial-attribution small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.experience-groups {
+  display: grid;
+  gap: 36px;
+}
+
+.experience-group > h2 {
+  margin: 0 0 18px;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+
+.services-contact-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 30px;
+  padding: 22px;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: var(--radius-card);
+  background: rgba(14, 116, 144, 0.08);
+}
+
+.services-contact-cta p {
+  margin: 0;
+  color: #dbeafe;
+  font-weight: 600;
+}
+
 .project-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2394,6 +2527,38 @@ a {
 .skill-row h3 {
   font-size: 14px;
   margin: 0;
+}
+
+.skill-row-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.skill-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.skill-featured-badge,
+.skill-level-badge {
+  padding: 3px 8px;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 999px;
+  color: #bae6fd;
+  background: rgba(14, 116, 144, 0.12);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.skill-featured-badge {
+  border-color: rgba(168, 85, 247, 0.22);
+  color: #e9d5ff;
+  background: rgba(126, 34, 206, 0.12);
 }
 
 .skill-row p,
@@ -5239,8 +5404,21 @@ a {
   .credential-grid,
   .loading-grid,
   .skills-grid,
+  .service-card-grid,
+  .testimonial-grid,
   .project-gallery {
     grid-template-columns: 1fr;
+  }
+  .services-contact-cta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .skill-row-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .skill-row-badges {
+    justify-content: flex-start;
   }
   .project-preview-viewport {
     height: min(var(--project-preview-height, 520px), 62vh);

@@ -17,7 +17,15 @@ import { getProjectOpenUrl } from '../../lib/projectPreview'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import { downloadGeneratedResume } from '../../lib/resumePdf'
 import { portfolioService } from '../../services/portfolio'
-import type { HomepageSection, JsonValue } from '../../types/database'
+import type {
+  ExperienceType,
+  HomepageSection,
+  JsonValue,
+  PortfolioService,
+  Skill,
+  SkillProficiencyLevel,
+  Testimonial,
+} from '../../types/database'
 
 const contactSchema = z.object({
   full_name: z.string().trim().min(2, 'Please enter your name (at least 2 characters).').max(120, 'Name must be 120 characters or fewer.'),
@@ -87,6 +95,21 @@ function sectionHeading(section: HomepageSection | undefined, fallback: string) 
 
 function sectionSubtitle(section: HomepageSection | undefined, fallback: string) {
   return section?.subtitle?.trim() || fallback
+}
+
+const EXPERIENCE_GROUPS: { type: ExperienceType; label: string }[] = [
+  { type: 'work', label: 'Work experience' },
+  { type: 'technical', label: 'Technical experience' },
+  { type: 'leadership', label: 'Leadership' },
+  { type: 'volunteering', label: 'Volunteering' },
+  { type: 'community', label: 'Community experience' },
+  { type: 'other', label: 'Other experience' },
+]
+
+const PROFICIENCY_LABELS: Record<SkillProficiencyLevel, string> = {
+  learning: 'Learning',
+  working: 'Working knowledge',
+  advanced: 'Advanced',
 }
 
 function resolveCapabilities(section: HomepageSection | undefined): Capability[] {
@@ -187,6 +210,8 @@ function HomePage() {
   const skills = useContent('skills-preview', isSupabaseConfigured, () => portfolioService.getSkills())
   const certifications = useContent('certifications-preview', isSupabaseConfigured, () => portfolioService.getCertifications())
   const achievements = useContent('achievements-preview', isSupabaseConfigured, () => portfolioService.getAchievements())
+  const services = useContent('services-preview', isSupabaseConfigured, () => portfolioService.getServices())
+  const testimonials = useContent('testimonials-preview', isSupabaseConfigured, () => portfolioService.getTestimonials())
 
   const owner = profile.data
   const sectionVisible = (key: string) => homepage.data?.find((section) => section.section_key === key)?.is_visible ?? true
@@ -196,6 +221,8 @@ function HomePage() {
   const experienceSection = sectionByKey('experience')
   const skillsSection = sectionByKey('skills')
   const recognitionSection = sectionByKey('recognition')
+  const servicesSection = sectionByKey('services')
+  const testimonialsSection = sectionByKey('testimonials')
   const homeCtaSection = sectionByKey('home-cta')
   const heroSection = homepage.data?.find((section) => section.section_key === 'hero')
   const heroConfig = resolveHeroConfig(heroSection, owner)
@@ -207,6 +234,10 @@ function HomePage() {
     && (experiences.isLoading || experiences.isError || Boolean(experiences.data?.length))
   const showSkills = sectionVisible('skills') && isSupabaseConfigured
     && (skills.isLoading || skills.isError || Boolean(skills.data?.skills.length))
+  const showServices = sectionVisible('services') && isSupabaseConfigured
+    && (services.isLoading || services.isError || Boolean(services.data?.length))
+  const showTestimonials = sectionVisible('testimonials') && isSupabaseConfigured
+    && (testimonials.isLoading || testimonials.isError || Boolean(testimonials.data?.length))
   const capabilities = resolveCapabilities(capabilitiesSection)
 
   return (
@@ -352,6 +383,45 @@ function HomePage() {
         </section>
       )}
 
+      {showServices && (
+        <section className="public-section services-preview-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{sectionContentText(servicesSection, 'eyebrow', 'Services')}</p>
+              <h2>{sectionHeading(servicesSection, 'Ways I can help')}</h2>
+              <p className="section-summary">{sectionSubtitle(servicesSection, 'Practical technology services shaped around real needs.')}</p>
+            </div>
+            <Link to="/services">Explore services <ArrowRight size={16} /></Link>
+          </div>
+          {services.isError ? (
+            <p className="public-content-error" role="status">Services could not be loaded. Please try again later.</p>
+          ) : services.isLoading ? (
+            <LoadingRows compact />
+          ) : (
+            <ServiceCards services={services.data?.slice(0, 3) ?? []} />
+          )}
+        </section>
+      )}
+
+      {showTestimonials && (
+        <section className="public-section testimonials-preview-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{sectionContentText(testimonialsSection, 'eyebrow', 'Testimonials')}</p>
+              <h2>{sectionHeading(testimonialsSection, 'What people say')}</h2>
+              <p className="section-summary">{sectionSubtitle(testimonialsSection, 'Feedback shared by people I have worked with.')}</p>
+            </div>
+          </div>
+          {testimonials.isError ? (
+            <p className="public-content-error" role="status">Testimonials could not be loaded. Please try again later.</p>
+          ) : testimonials.isLoading ? (
+            <LoadingRows compact />
+          ) : testimonials.data?.length ? (
+            <TestimonialCards testimonials={testimonials.data.slice(0, 3)} />
+          ) : null}
+        </section>
+      )}
+
       {sectionVisible('recognition') && (certifications.data?.length || achievements.data?.length) ? (
         <section className="public-section">
           <div className="section-heading">
@@ -402,6 +472,60 @@ function AwardMark({ kind = 'certification' }: { kind?: 'certification' | 'achie
     <span className={kind === 'achievement' ? 'award-mark is-achievement' : 'award-mark'} aria-hidden="true">
       {kind === 'achievement' ? <Trophy size={16} /> : <Award size={16} />}
     </span>
+  )
+}
+
+function ServiceCards({ services, detailed = false }: { services: PortfolioService[]; detailed?: boolean }) {
+  if (!services.length) return null
+  return (
+    <div className="service-card-grid">
+      {services.map((service, index) => (
+        <article className="service-card" key={service.id}>
+          <span className="service-card-index">{String(index + 1).padStart(2, '0')}</span>
+          <h3>{service.title}</h3>
+          <p>{service.short_description}</p>
+          {detailed && service.full_description && <p className="service-card-detail">{service.full_description}</p>}
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function TestimonialCards({ testimonials }: { testimonials: Testimonial[] }) {
+  return (
+    <div className="testimonial-grid">
+      {testimonials.map((testimonial) => (
+        <figure className="testimonial-card" key={testimonial.id}>
+          <blockquote>{testimonial.quote}</blockquote>
+          <figcaption className="testimonial-attribution">
+            {testimonial.profile_image_url && (
+              <img src={testimonial.profile_image_url} alt="" loading="lazy" />
+            )}
+            <span>
+              <strong>{testimonial.full_name}</strong>
+              {(testimonial.professional_title || testimonial.organization) && (
+                <small>{[testimonial.professional_title, testimonial.organization].filter(Boolean).join(' · ')}</small>
+              )}
+            </span>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
+function SkillEntry({ skill }: { skill: Skill }) {
+  return (
+    <div className="skill-row" key={skill.id}>
+      <div className="skill-row-heading">
+        <h3>{skill.name}</h3>
+        <div className="skill-row-badges">
+          {skill.is_featured && <span className="skill-featured-badge">Featured</span>}
+          {skill.proficiency_level && <span className="skill-level-badge">{PROFICIENCY_LABELS[skill.proficiency_level]}</span>}
+        </div>
+      </div>
+      {skill.description && <p>{skill.description}</p>}
+    </div>
   )
 }
 
@@ -780,6 +904,39 @@ function ProjectDetailPage() {
   )
 }
 
+function ServicesPage() {
+  const services = useContent('services-page', isSupabaseConfigured, () => portfolioService.getServices())
+
+  return (
+    <div className="inner-page">
+      <div className="inner-page-header">
+        <div>
+          <p className="eyebrow">Services</p>
+          <h1>Practical support for your technology needs.</h1>
+          <p className="inner-page-subtitle">Explore the services currently offered and get in touch to discuss a project.</p>
+        </div>
+      </div>
+      {!isSupabaseConfigured ? (
+        <EmptyContent message="Published services will appear here after Supabase is configured." />
+      ) : services.isError ? (
+        <p className="public-content-error" role="status">Services could not be loaded. Please try again later.</p>
+      ) : services.isLoading ? (
+        <LoadingRows />
+      ) : services.data?.length ? (
+        <>
+          <ServiceCards services={services.data} detailed />
+          <div className="services-contact-cta">
+            <p>Have a specific need in mind?</p>
+            <Link className="button button-primary" to="/contact">Discuss a project <ArrowRight size={16} /></Link>
+          </div>
+        </>
+      ) : (
+        <EmptyContent message="No published services yet." />
+      )}
+    </div>
+  )
+}
+
 function ExperiencePage() {
   const experiences = useContent('experiences', isSupabaseConfigured, () => portfolioService.getExperiences())
   return (
@@ -798,31 +955,42 @@ function ExperiencePage() {
       ) : experiences.isLoading ? (
         <LoadingRows />
       ) : experiences.data?.length ? (
-        <div className="timeline timeline-page">
-          {experiences.data.map((experience) => (
-            <article className="timeline-item timeline-card" key={experience.id}>
-              <span className="timeline-dot" />
-              <p className="timeline-date">
-                <CalendarDays size={14} />
-                {formatDate(experience.start_date)} – {experience.is_current ? 'Present' : formatDate(experience.end_date)}
-                {experience.is_current && <span className="current-pill">Current</span>}
-              </p>
-              <h3>{experience.position}</h3>
-              <p className="timeline-org">{experience.organization}{experience.location ? ` · ${experience.location}` : ''}</p>
-              {experience.responsibilities.length > 0 && (
-                <div className="timeline-detail-block">
-                  <h4>Key responsibilities</h4>
-                  <ul>{experience.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>
+        <div className="experience-groups">
+          {EXPERIENCE_GROUPS.map(({ type, label }) => {
+            const groupedExperiences = experiences.data.filter((experience) => experience.experience_type === type)
+            if (!groupedExperiences.length) return null
+            return (
+              <section className="experience-group" key={type} aria-labelledby={`experience-${type}-title`}>
+                <h2 id={`experience-${type}-title`}>{label}</h2>
+                <div className="timeline timeline-page">
+                  {groupedExperiences.map((experience) => (
+                    <article className="timeline-item timeline-card" key={experience.id}>
+                      <span className="timeline-dot" />
+                      <p className="timeline-date">
+                        <CalendarDays size={14} />
+                        {formatDate(experience.start_date)} – {experience.is_current ? 'Present' : formatDate(experience.end_date)}
+                        {experience.is_current && <span className="current-pill">Current</span>}
+                      </p>
+                      <h3>{experience.position}</h3>
+                      <p className="timeline-org">{experience.organization}{experience.location ? ` · ${experience.location}` : ''}</p>
+                      {experience.responsibilities.length > 0 && (
+                        <div className="timeline-detail-block">
+                          <h4>Key responsibilities</h4>
+                          <ul>{experience.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>
+                        </div>
+                      )}
+                      {experience.achievements.length > 0 && (
+                        <div className="timeline-detail-block">
+                          <h4>Impact &amp; achievements</h4>
+                          <ul className="achievement-list">{experience.achievements.map((item) => <li key={item}>{item}</li>)}</ul>
+                        </div>
+                      )}
+                    </article>
+                  ))}
                 </div>
-              )}
-              {experience.achievements.length > 0 && (
-                <div className="timeline-detail-block">
-                  <h4>Impact &amp; achievements</h4>
-                  <ul className="achievement-list">{experience.achievements.map((item) => <li key={item}>{item}</li>)}</ul>
-                </div>
-              )}
-            </article>
-          ))}
+              </section>
+            )
+          })}
         </div>
       ) : (
         <EmptyContent message="No published experience yet." />
@@ -914,10 +1082,7 @@ function SkillsPage() {
                   </div>
                   <div>
                     {items.length ? items.map((skill) => (
-                      <div className="skill-row" key={skill.id}>
-                        <h3>{skill.name}</h3>
-                        {skill.description && <p>{skill.description}</p>}
-                      </div>
+                      <SkillEntry key={skill.id} skill={skill} />
                     )) : <p className="skill-empty-note">No skills added to this category yet.</p>}
                   </div>
                 </article>
@@ -931,10 +1096,7 @@ function SkillsPage() {
                 </div>
                 <div>
                   {uncategorized.map((skill) => (
-                    <div className="skill-row" key={skill.id}>
-                      <h3>{skill.name}</h3>
-                      {skill.description && <p>{skill.description}</p>}
-                    </div>
+                    <SkillEntry key={skill.id} skill={skill} />
                   ))}
                 </div>
               </article>
@@ -942,7 +1104,12 @@ function SkillsPage() {
           </div>
         </>
       ) : allSkills.length ? (
-        <div className="skill-cloud">{allSkills.map((skill) => <span key={skill.id}>{skill.name}</span>)}</div>
+        <div className="skills-grid">
+          <article>
+            <div className="skills-card-head"><h2>Skills</h2><span>{allSkills.length}</span></div>
+            {allSkills.map((skill) => <SkillEntry key={skill.id} skill={skill} />)}
+          </article>
+        </div>
       ) : (
         <EmptyContent message="No published skills yet." />
       )}
@@ -1301,6 +1468,7 @@ export function PublicPage() {
   if (pathname === '/') return <HomePage />
   if (pathname === '/about') return <AboutPage />
   if (pathname === '/projects') return <ProjectsPage />
+  if (pathname === '/services') return <ServicesPage />
   if (pathname === '/experience') return <ExperiencePage />
   if (pathname === '/skills') return <SkillsPage />
   if (pathname === '/certifications') return <CertificationsPage />
